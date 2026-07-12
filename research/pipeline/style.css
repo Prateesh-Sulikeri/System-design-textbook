@@ -1,0 +1,141 @@
+@page {
+  size: A4;
+  margin: 2.2cm 2cm 2.4cm 2cm;
+  @bottom-center {
+    content: "Volume I · Foundations & Core Building Blocks  —  " counter(page);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 8pt;
+    color: #9aa1ab;
+  }
+  @top-right {
+    content: string(chapter);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 8pt;
+    color: #9aa1ab;
+    font-style: italic;
+  }
+}
+@page cover { margin: 0; @bottom-center { content: none; } @top-right { content: none; } }
+@page toc { @top-right { content: none; } }
+@page part { margin: 0; @bottom-center { content: none; } @top-right { content: none; } }
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: 10pt;
+  line-height: 1.58;
+  color: #1c1f24;
+}
+
+h2.chapter-title { string-set: chapter content(text); }
+
+h1, h2, h3, h4, h5 {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  color: #0e1526;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* ---------------- COVER ---------------- */
+.cover {
+  page: cover;
+  height: 297mm;
+  background: linear-gradient(155deg, #0e1526 0%, #16213e 50%, #0a0f1e 100%);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 3.2cm;
+  position: relative;
+}
+.cover .kicker { font-family:'Helvetica Neue',Arial,sans-serif; text-transform:uppercase; letter-spacing:3px; font-size:10pt; color:#e0b04a; margin-bottom:16px; }
+.cover h1 { font-family:'Helvetica Neue',Arial,sans-serif; color:#fff; font-size:38pt; line-height:1.15; margin:0 0 8px 0; font-weight:800; }
+.cover .booktitle-sub { font-family:'Helvetica Neue',Arial,sans-serif; color:#8fa3c7; font-size:16pt; margin-bottom:30px; font-weight:300;}
+.cover .volume-tag { display:inline-block; font-family:'Helvetica Neue',Arial,sans-serif; background:#e0b04a; color:#0e1526; font-size:10.5pt; font-weight:700; padding:5px 14px; border-radius:2px; margin-bottom:22px; letter-spacing:1px; }
+.cover .subtitle { font-family:'Helvetica Neue',Arial,sans-serif; font-size:12.5pt; color:#c7d2e0; max-width:13.5cm; line-height:1.55; margin-bottom:34px; }
+.cover .meta-row { display:flex; gap:36px; font-family:'Helvetica Neue',Arial,sans-serif; font-size:9pt; color:#8296b8; border-top:1px solid rgba(255,255,255,0.15); padding-top:16px; }
+.cover .meta-row div strong { display:block; color:#fff; font-size:10.5pt; margin-bottom:3px; }
+
+/* ---------------- TOC ---------------- */
+.toc-page { page: toc; page-break-before: always; }
+.toc-page h1 { font-size:24pt; margin-bottom:4px; }
+.toc-sub { font-family:'Helvetica Neue',Arial,sans-serif; color:#6b7280; font-size:9.5pt; margin-bottom:24px; }
+.toc-part { font-family:'Helvetica Neue',Arial,sans-serif; font-size:11pt; color:#e0b04a; background:#0e1526; padding:6px 10px; margin:20px 0 6px 0; letter-spacing:0.5px; }
+ul.toc-list { list-style:none; padding:0; margin:0; }
+ul.toc-list li a { text-decoration:none; color:#1c1f24; display:flex; font-family:'Helvetica Neue',Arial,sans-serif; font-size:10pt; padding:6px 2px; border-bottom:1px dotted #d7dbe0; }
+ul.toc-list li a .chnum { color:#9aa1ab; font-weight:700; width:28px; flex-shrink:0; }
+ul.toc-list li a .chtitle { flex-grow:1; }
+ul.toc-list li a::after { content: target-counter(attr(href), page); color:#9aa1ab; font-weight:600; margin-left:8px; }
+
+/* ---------------- PART DIVIDER ---------------- */
+.part-divider {
+  page: part;
+  page-break-before: always;
+  height: 297mm;
+  background: #0e1526;
+  color: #fff;
+  display:flex; flex-direction:column; justify-content:center;
+  padding: 0 3cm;
+}
+.part-divider .partnum { font-family:'Helvetica Neue',Arial,sans-serif; color:#e0b04a; font-size:13pt; letter-spacing:4px; margin-bottom:14px; }
+.part-divider h1 { color:#fff; font-size:32pt; margin:0 0 20px 0; }
+.part-divider .partdesc { font-family:'Helvetica Neue',Arial,sans-serif; color:#aebbd4; font-size:11.5pt; line-height:1.6; max-width:12cm; }
+.part-divider .partchapters { margin-top:28px; font-family:'Helvetica Neue',Arial,sans-serif; font-size:9.5pt; color:#7d8db0; }
+.part-divider .partchapters div { padding:4px 0; border-top:1px solid rgba(255,255,255,0.12); }
+
+/* ---------------- CHAPTER CONTENT ---------------- */
+h2.chapter-title { page-break-before: always; font-size:21pt; border-bottom:3px solid #0e1526; padding-bottom:10px; margin:0 0 16px 0; }
+h3 { font-size:13pt; color:#0e1526; margin:26px 0 8px 0; border-left:4px solid #e0b04a; padding-left:8px; }
+h4 { font-size:11pt; color:#243352; margin:16px 0 6px 0; }
+
+p { margin: 6px 0 10px 0; text-align: justify; orphans:3; widows:3; }
+ul, ol { margin: 4px 0 12px 0; padding-left: 20px; }
+li { margin-bottom: 4px; }
+strong { color:#0e1526; }
+
+a { color:#1a4a8a; text-decoration: none; }
+a[href^="http"]:after { content: " \00B7 web"; font-size: 7pt; color:#8296b8; }
+
+/* Learning objectives / prerequisites boxes (first two sections) */
+h3:first-of-type { margin-top: 4px; }
+
+/* Figures */
+figure.diagram { margin: 14px 0; text-align:center; page-break-inside: avoid; }
+figure.diagram img { max-width: 100%; max-height: 9.5cm; }
+p em:only-child { display:block; text-align:center; font-family:'Helvetica Neue',Arial,sans-serif; font-size:8.5pt; color:#6b7280; margin-top:-6px; margin-bottom:16px; }
+
+/* Tables */
+table { width:100%; border-collapse:collapse; margin:10px 0 16px 0; font-size:9pt; font-family:'Helvetica Neue',Arial,sans-serif; page-break-inside: avoid;}
+th { background:#0e1526; color:#fff; text-align:left; padding:6px 8px; font-weight:600; }
+td { padding:6px 8px; border-bottom:1px solid #e5e7eb; vertical-align:top; }
+tr:nth-child(even) td { background:#f7f8fa; }
+
+/* Code */
+pre { background:#f4f6fa; border:1px solid #dfe3ea; border-radius:4px; padding:10px 12px; overflow-x:auto; font-size:8pt; line-height:1.45; page-break-inside: avoid; margin: 10px 0 14px 0;}
+code { font-family:'Menlo','Consolas',monospace; font-size:8.3pt; }
+p code, li code { background:#f0f1f5; padding:1px 4px; border-radius:3px; color:#a3273e; }
+.codehilite { background:#f4f6fa; }
+
+/* Admonitions */
+.admonition { border-radius:0 4px 4px 0; padding:10px 14px; margin:14px 0; font-size:9.3pt; border-left:5px solid #888; page-break-inside: avoid; }
+.admonition-title { font-family:'Helvetica Neue',Arial,sans-serif; font-weight:700; margin:0 0 4px 0; font-size:9.5pt; text-transform:uppercase; letter-spacing:0.4px; }
+.admonition p:last-child { margin-bottom:0; }
+
+.admonition.insight { background:#eef4fc; border-left-color:#2266bb; }
+.admonition.insight .admonition-title { color:#2266bb; }
+.admonition.mistake { background:#fdf1ef; border-left-color:#c2410c; }
+.admonition.mistake .admonition-title { color:#c2410c; }
+.admonition.story { background:#f4f0fb; border-left-color:#6b3fa0; }
+.admonition.story .admonition-title { color:#6b3fa0; }
+.admonition.warning { background:#fef8e8; border-left-color:#b8860b; }
+.admonition.warning .admonition-title { color:#8a6300; }
+.admonition.tip { background:#eefaf1; border-left-color:#1f9254; }
+.admonition.tip .admonition-title { color:#1f9254; }
+.admonition.interview { background:#e9f7f7; border-left-color:#0c8181; }
+.admonition.interview .admonition-title { color:#0c6767; }
+
+/* Footer note per chapter end */
+hr { border:none; border-top:1px solid #e0e3e8; margin:22px 0; }
+
+blockquote:not(.admonition) { border-left:3px solid #d7dbe0; padding-left:12px; color:#4b5563; margin:10px 0; }
