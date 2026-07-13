@@ -6,24 +6,32 @@ import markdown
 from weasyprint import HTML
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-CHAP_DIR = os.path.join(BASE, "chapters")
-DIAG_DIR = os.path.join(BASE, "diagrams")
+# Chapters live at research/chapters/, one level up from research/pipeline/.
+CHAP_DIR = os.path.abspath(os.path.join(BASE, "..", "chapters"))
 OUT_DIR = os.path.join(BASE, "out")
-os.makedirs(DIAG_DIR, exist_ok=True)
+# Diagrams live INSIDE the output dir so the "diagrams/x.svg" paths in
+# volume1.html resolve both in a browser and for WeasyPrint (base_url=OUT_DIR).
+DIAG_DIR = os.path.join(OUT_DIR, "diagrams")
 os.makedirs(OUT_DIR, exist_ok=True)
+os.makedirs(DIAG_DIR, exist_ok=True)
 
-# (file, chapter_number, anchor_id)
+# Mermaid renders text labels inside <foreignObject> by default, which WeasyPrint
+# cannot render (boxes come out empty in the PDF). Disabling htmlLabels forces
+# plain SVG <text>, which both browsers and WeasyPrint render correctly.
+MERMAID_CONFIG = '%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%\n'
+
+# (file, chapter_number, anchor_id) — filenames match the slugs in ROADMAP.md.
 PART_I = [
     ("ch01_networking.md", 1, "ch1"),
-    ("ch02_os_concurrency.md", 2, "ch2"),
+    ("ch02_concurrency.md", 2, "ch2"),
     ("ch03_estimation.md", 3, "ch3"),
 ]
 PART_II = [
     ("ch04_load_balancing.md", 4, "ch4"),
     ("ch05_caching.md", 5, "ch5"),
     ("ch06_apis_protocols.md", 6, "ch6"),
-    ("ch07_messaging_queues.md", 7, "ch7"),
-    ("ch08_proxies_gateways_mesh.md", 8, "ch8"),
+    ("ch07_messaging.md", 7, "ch7"),
+    ("ch08_proxies_mesh.md", 8, "ch8"),
     ("ch09_observability.md", 9, "ch9"),
 ]
 
@@ -37,13 +45,15 @@ MERMAID_RE = re.compile(r"```mermaid\n(.*?)```\n?", re.DOTALL)
 
 def render_mermaid(code: str, key: str) -> str:
     """Send mermaid source to kroki.io, cache result locally, return relative path to SVG."""
-    h = hashlib.sha1(code.encode("utf-8")).hexdigest()[:12]
+    # Prepend the htmlLabels-off config unless the diagram already sets its own init.
+    source = code if code.lstrip().startswith("%%{init") else MERMAID_CONFIG + code
+    h = hashlib.sha1(source.encode("utf-8")).hexdigest()[:12]
     fname = f"{key}_{h}.svg"
     fpath = os.path.join(DIAG_DIR, fname)
     if not os.path.exists(fpath):
         resp = requests.post(
             "https://kroki.io/mermaid/svg",
-            data=code.encode("utf-8"),
+            data=source.encode("utf-8"),
             headers={"Content-Type": "text/plain"},
             timeout=30,
         )
@@ -156,9 +166,32 @@ def build_toc(part_meta, titles_by_anchor):
     return "\n".join(parts_html)
 
 
+def filter_existing(part_meta):
+    """Keep only chapter entries whose file exists on disk; drop parts left empty.
+
+    Lets the book build incrementally: chapters not yet produced by the pipeline are
+    skipped instead of crashing the build on a missing file."""
+    filtered = []
+    for part_label, part_title, part_desc, entries in part_meta:
+        present = [(f, n, a) for (f, n, a) in entries if os.path.exists(os.path.join(CHAP_DIR, f))]
+        missing = [f for (f, n, a) in entries if not os.path.exists(os.path.join(CHAP_DIR, f))]
+        for f in missing:
+            print(f"  -- skipping {f} (not on disk yet)")
+        if present:
+            filtered.append((part_label, part_title, part_desc, present))
+    return filtered
+
+
 def main():
+    part_meta = filter_existing(PART_META)
+    if not part_meta:
+        print(f"No chapter files found in {CHAP_DIR}; nothing to build.", file=sys.stderr)
+        sys.exit(1)
+    total = sum(len(entries) for *_, entries in part_meta)
+    print(f"Building {total} chapter(s) from {CHAP_DIR}")
+
     chapter_map = {}
-    for _, _, _, entries in PART_META:
+    for _, _, _, entries in part_meta:
         for fname, num, anchor in entries:
             chapter_map[str(num)] = anchor
 
@@ -181,7 +214,7 @@ def main():
     all_chapter_titles = []  # (num, anchor, title)
     part_sections_html = []
 
-    for part_label, part_title, part_desc, entries in PART_META:
+    for part_label, part_title, part_desc, entries in part_meta:
         loaded = []  # (fname, num, anchor, text, title)
         for fname, num, anchor in entries:
             print(f"Processing {fname} ...")
@@ -199,7 +232,7 @@ def main():
             part_sections_html.append(f'<div class="chapter">{chapter_html}</div>')
 
     titles_by_anchor = {anchor: title for (num, anchor, title) in all_chapter_titles}
-    toc_html = build_toc(PART_META, titles_by_anchor)
+    toc_html = build_toc(part_meta, titles_by_anchor)
 
     md.reset()
     front_html = md.convert(front_md_with_toc)
@@ -219,7 +252,8 @@ def main():
     print(f"Wrote {out_html_path} ({len(full_html)} bytes)")
 
     out_pdf_path = os.path.join(OUT_DIR, "System_Design_Textbook_Volume_1.pdf")
-    HTML(out_html_path, base_url=BASE).write_pdf(out_pdf_path)
+    # base_url=OUT_DIR so the "diagrams/x.svg" image paths resolve to OUT_DIR/diagrams.
+    HTML(out_html_path, base_url=OUT_DIR).write_pdf(out_pdf_path)
     print(f"Wrote {out_pdf_path}")
 
 

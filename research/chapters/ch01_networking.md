@@ -40,8 +40,18 @@ This principle upended systems thinking. It meant that TCP's reliability guarant
 
 Imagine you send a request to a remote microservice and wait for a response. The code looks simple:
 
-```python
-response = requests.get("http://payment-service/charge", timeout=5)
+```go
+client := &http.Client{Timeout: 5 * time.Second}
+resp, err := client.Get("http://payment-service/charge")
+```
+
+```java
+HttpClient client = HttpClient.newHttpClient();
+HttpRequest request = HttpRequest.newBuilder()
+        .uri(URI.create("http://payment-service/charge"))
+        .timeout(Duration.ofSeconds(5))
+        .build();
+HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
 ```
 
 But "5 seconds" masks dozens of failure modes. Here are the scenarios your timeout must handle:
@@ -202,26 +212,56 @@ The practical consequence: **you must make a choice**:
 
 Every real system uses one of these strategies. Most use strategy 1 (assume synchrony, set a timeout).
 
-```python
-# Strategy 1: Assume synchrony, use a fixed timeout
-import socket
-import time
+```go
+// Strategy 1: Assume synchrony, use a fixed timeout.
+func sendWithTimeout(address, message string, timeout time.Duration) (string, error) {
+	conn, err := net.DialTimeout("tcp", address, timeout)
+	if err != nil {
+		return "", fmt.Errorf("connect to %s failed: %w", address, err)
+	}
+	defer conn.Close()
 
-def send_with_timeout(address, message, timeout_sec=5):
-    """Send a message and wait for response, timing out if no response."""
-    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-    sock.settimeout(timeout_sec)
-    try:
-        sock.connect(address)
-        sock.sendall(message.encode())
-        response = sock.recv(1024).decode()
-        return response
-    except socket.timeout:
-        # This could be any of the five scenarios above.
-        # We assume the node is dead and fail over.
-        raise TimeoutError(f"No response from {address} after {timeout_sec}s")
-    finally:
-        sock.close()
+	// One deadline bounds the whole write+read exchange.
+	conn.SetDeadline(time.Now().Add(timeout))
+
+	if _, err := conn.Write([]byte(message)); err != nil {
+		return "", err
+	}
+	buf := make([]byte, 1024)
+	n, err := conn.Read(buf)
+	if err != nil {
+		// This could be any of the five scenarios above.
+		// We assume the node is dead and fail over.
+		var nErr net.Error
+		if errors.As(err, &nErr) && nErr.Timeout() {
+			return "", fmt.Errorf("no response from %s after %v", address, timeout)
+		}
+		return "", err
+	}
+	return string(buf[:n]), nil
+}
+```
+
+```java
+// Strategy 1: Assume synchrony, use a fixed timeout.
+String sendWithTimeout(String host, int port, String message, int timeoutMs) throws IOException {
+    try (Socket socket = new Socket()) {
+        socket.connect(new InetSocketAddress(host, port), timeoutMs);
+        socket.setSoTimeout(timeoutMs); // bound the blocking read
+
+        socket.getOutputStream().write(message.getBytes(StandardCharsets.UTF_8));
+        socket.getOutputStream().flush();
+
+        byte[] buffer = new byte[1024];
+        int n = socket.getInputStream().read(buffer);
+        return new String(buffer, 0, n, StandardCharsets.UTF_8);
+    } catch (SocketTimeoutException e) {
+        // This could be any of the five scenarios above.
+        // We assume the node is dead and fail over.
+        throw new SocketTimeoutException(
+                "No response from " + host + ":" + port + " after " + timeoutMs + "ms");
+    }
+}
 ```
 
 ---
@@ -339,25 +379,46 @@ The TTL (Time To Live) is the cache duration in seconds. A TTL of 300 means "cac
 
 DNS also uses negative caching: if a query returns NXDOMAIN (domain does not exist), the resolver caches that non-result for a short time. This can extend outages: if a domain is temporarily misconfigured (returns NXDOMAIN by mistake), clients will see "domain not found" until the negative cache expires, even after the domain is corrected.
 
-```python
-# Example: DNS failure scenarios in Python
-import socket
-import time
+```go
+// Attempt to resolve a hostname with retry and exponential backoff.
+func resolveWithRetry(hostname string, maxRetries int) (string, error) {
+	var lastErr error
+	for attempt := 0; attempt < maxRetries; attempt++ {
+		ips, err := net.LookupHost(hostname)
+		if err == nil {
+			return ips[0], nil
+		}
+		// Could be SERVFAIL, timeout, NXDOMAIN, etc. To the application,
+		// all of these are simply "DNS failed."
+		lastErr = err
+		fmt.Printf("attempt %d: DNS resolution failed: %v\n", attempt+1, err)
+		if attempt < maxRetries-1 {
+			time.Sleep(time.Duration(1<<attempt) * time.Second) // 1s, 2s, 4s...
+		}
+	}
+	return "", lastErr
+}
+```
 
-def resolve_with_retry(hostname, max_retries=3, timeout_sec=2):
-    """Attempt to resolve a hostname with retry and timeout."""
-    for attempt in range(max_retries):
-        try:
-            ip = socket.gethostbyname(hostname)
-            return ip
-        except socket.gaierror as e:
-            # getaddrinfo error: could be SERVFAIL, timeout, NXDOMAIN, etc.
-            # From the application's perspective, all are "DNS failed."
-            print(f"Attempt {attempt + 1}: DNS resolution failed: {e}")
-            if attempt < max_retries - 1:
-                time.sleep(2 ** attempt)  # Exponential backoff
-            else:
-                raise
+```java
+// Attempt to resolve a hostname with retry and exponential backoff.
+String resolveWithRetry(String hostname, int maxRetries) throws Exception {
+    Exception lastError = null;
+    for (int attempt = 0; attempt < maxRetries; attempt++) {
+        try {
+            return InetAddress.getByName(hostname).getHostAddress();
+        } catch (UnknownHostException e) {
+            // Could be SERVFAIL, timeout, NXDOMAIN, etc. To the application,
+            // all of these are simply "DNS failed."
+            lastError = e;
+            System.out.println("attempt " + (attempt + 1) + ": DNS resolution failed: " + e);
+            if (attempt < maxRetries - 1) {
+                Thread.sleep(1000L << attempt); // 1s, 2s, 4s...
+            }
+        }
+    }
+    throw lastError;
+}
 ```
 
 ---
@@ -494,54 +555,129 @@ stateDiagram-v2
 
 A retry loop that looks like this:
 
-```python
-for attempt in range(3):
-    try:
-        response = requests.post("http://payments/charge", json={"amount": 100})
-        break
-    except Exception:
-        if attempt == 2:
-            raise
-        time.sleep(2 ** attempt)
+```go
+// BAD: no idempotency — a timeout after the charge succeeded double-charges.
+for attempt := 0; attempt < 3; attempt++ {
+	_, err := client.Post("http://payments/charge", "application/json",
+		strings.NewReader(`{"amount": 100}`))
+	if err == nil {
+		break
+	}
+	if attempt == 2 {
+		return err
+	}
+	time.Sleep(time.Duration(1<<attempt) * time.Second)
+}
+```
+
+```java
+// BAD: no idempotency — a timeout after the charge succeeded double-charges.
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("http://payments/charge"))
+                .POST(HttpRequest.BodyPublishers.ofString("{\"amount\": 100}"))
+                .build();
+        client.send(req, HttpResponse.BodyHandlers.ofString());
+        break;
+    } catch (IOException | InterruptedException e) {
+        if (attempt == 2) throw e;
+        Thread.sleep(1000L << attempt);
+    }
+}
 ```
 
 This code will charge the customer **multiple times** if the timeout fires after the payment has been processed but before the response is sent. The correct pattern requires idempotency:
 
-```python
-request_id = str(uuid.uuid4())  # Unique ID for this operation
-for attempt in range(3):
-    try:
-        response = requests.post(
-            "http://payments/charge",
-            json={"amount": 100, "idempotency_key": request_id}
-        )
-        break
-    except Exception:
-        if attempt == 2:
-            raise
-        time.sleep(2 ** attempt)
-# The server deduplicates based on idempotency_key.
+```go
+// GOOD: a stable idempotency key lets the server deduplicate retries.
+requestID := uuid.NewString() // one ID for this logical operation
+body := fmt.Sprintf(`{"amount": 100, "idempotency_key": %q}`, requestID)
+for attempt := 0; attempt < 3; attempt++ {
+	_, err := client.Post("http://payments/charge", "application/json",
+		strings.NewReader(body))
+	if err == nil {
+		break
+	}
+	if attempt == 2 {
+		return err
+	}
+	time.Sleep(time.Duration(1<<attempt) * time.Second)
+}
+// The server deduplicates based on idempotency_key.
+```
+
+```java
+// GOOD: a stable idempotency key lets the server deduplicate retries.
+String requestId = UUID.randomUUID().toString(); // one ID for this logical operation
+String body = "{\"amount\": 100, \"idempotency_key\": \"" + requestId + "\"}";
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("http://payments/charge"))
+                .POST(HttpRequest.BodyPublishers.ofString(body))
+                .build();
+        client.send(req, HttpResponse.BodyHandlers.ofString());
+        break;
+    } catch (IOException | InterruptedException e) {
+        if (attempt == 2) throw e;
+        Thread.sleep(1000L << attempt);
+    }
+}
+// The server deduplicates based on idempotency_key.
 ```
 
 #### Mistake 2: Using the Same Timeout for All Scenarios
 
 A 5-second timeout works for local datacenter requests (typical RTT: 0.5-1ms) but fails for geo-distributed requests (typical RTT: 50-200ms):
 
-```python
-# BAD: Same timeout for all scenarios
-response = requests.get(url, timeout=5)
+```go
+// BAD: same timeout for all scenarios
+client := &http.Client{Timeout: 5 * time.Second}
+resp, err := client.Get(url)
+```
+
+```java
+// BAD: same timeout for all scenarios
+HttpRequest req = HttpRequest.newBuilder()
+        .uri(URI.create(url))
+        .timeout(Duration.ofSeconds(5))
+        .build();
+HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
 ```
 
 Better:
 
-```python
-# GOOD: Timeout depends on expected latency
-if is_local_datacenter:
-    response = requests.get(url, timeout=1)
-elif is_same_region:
-    response = requests.get(url, timeout=5)
-else:  # cross-region
-    response = requests.get(url, timeout=15)
+```go
+// GOOD: timeout depends on expected latency
+var timeout time.Duration
+switch {
+case isLocalDatacenter:
+	timeout = 1 * time.Second
+case isSameRegion:
+	timeout = 5 * time.Second
+default: // cross-region
+	timeout = 15 * time.Second
+}
+client := &http.Client{Timeout: timeout}
+resp, err := client.Get(url)
+```
+
+```java
+// GOOD: timeout depends on expected latency
+Duration timeout;
+if (isLocalDatacenter) {
+    timeout = Duration.ofSeconds(1);
+} else if (isSameRegion) {
+    timeout = Duration.ofSeconds(5);
+} else { // cross-region
+    timeout = Duration.ofSeconds(15);
+}
+HttpRequest req = HttpRequest.newBuilder()
+        .uri(URI.create(url))
+        .timeout(timeout)
+        .build();
+HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
 ```
 
 Or use adaptive timeouts based on observed latencies.
@@ -550,34 +686,75 @@ Or use adaptive timeouts based on observed latencies.
 
 Retrying a request that failed due to "service not found" (DNS NXDOMAIN) is pointless; the error is persistent. But retrying a request that failed due to packet loss is correct. A naive retry loop retries everything:
 
-```python
-# BAD: Retries DNS failures, which won't recover without external intervention
-for attempt in range(3):
-    try:
-        requests.get("http://nonexistent-service.example.com", timeout=5)
-    except requests.exceptions.ConnectionError:
-        # Could be DNS failure (NXDOMAIN) or network timeout.
-        # If DNS, retrying is pointless.
-        time.sleep(2 ** attempt)
+```go
+// BAD: retries DNS failures, which won't recover without external intervention
+for attempt := 0; attempt < 3; attempt++ {
+	_, err := client.Get("http://nonexistent-service.example.com")
+	if err == nil {
+		break
+	}
+	// err could be a DNS failure (NXDOMAIN) or a network timeout.
+	// If it is DNS, retrying is pointless.
+	time.Sleep(time.Duration(1<<attempt) * time.Second)
+}
 ```
 
-Better: inspect the error. If it's a DNS error (getaddrinfo failed), don't retry. If it's a network timeout, retry:
+```java
+// BAD: retries DNS failures, which won't recover without external intervention
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("http://nonexistent-service.example.com")).build();
+        client.send(req, HttpResponse.BodyHandlers.ofString());
+        break;
+    } catch (IOException | InterruptedException e) {
+        // Could be a DNS failure (NXDOMAIN) or a network timeout.
+        // If it is DNS, retrying is pointless.
+        Thread.sleep(1000L << attempt);
+    }
+}
+```
 
-```python
-import socket
+Better: inspect the error. If it's a DNS error (host lookup failed), don't retry. If it's a network timeout, retry:
 
-for attempt in range(3):
-    try:
-        requests.get("http://payment-service.example.com", timeout=5)
-    except socket.gaierror:
-        # DNS resolution failed; don't retry.
-        raise
-    except requests.exceptions.Timeout:
-        # Network timeout; might recover.
-        if attempt < 2:
-            time.sleep(2 ** attempt)
-        else:
-            raise
+```go
+// GOOD: DNS failures are permanent; timeouts may recover.
+for attempt := 0; attempt < 3; attempt++ {
+	_, err := client.Get("http://payment-service.example.com")
+	if err == nil {
+		break
+	}
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return err // DNS resolution failed; don't retry.
+	}
+	var nErr net.Error
+	if errors.As(err, &nErr) && nErr.Timeout() {
+		if attempt == 2 {
+			return err
+		}
+		time.Sleep(time.Duration(1<<attempt) * time.Second) // network timeout; might recover.
+		continue
+	}
+	return err
+}
+```
+
+```java
+// GOOD: DNS failures are permanent; timeouts may recover.
+for (int attempt = 0; attempt < 3; attempt++) {
+    try {
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("http://payment-service.example.com")).build();
+        client.send(req, HttpResponse.BodyHandlers.ofString());
+        break;
+    } catch (UnknownHostException e) {
+        throw e; // DNS resolution failed; don't retry.
+    } catch (HttpTimeoutException e) {
+        if (attempt == 2) throw e;
+        Thread.sleep(1000L << attempt); // network timeout; might recover.
+    }
+}
 ```
 
 #### Mistake 4: Setting Timeouts Based on "Worst-Case Latency" Without Accounting for Variance
@@ -590,27 +767,64 @@ Better: use p99 or p99.9 latency plus a buffer, or use adaptive timeouts.
 
 A socket.connect() to a remote server is itself a network round-trip. If the timeout is 1 second total and connection takes 100ms, you only have 900ms for the actual request/response. Many developers forget this:
 
-```python
-# BAD: Total timeout is only 1 second, but connection alone can take 100-200ms
-sock = socket.socket()
-sock.settimeout(1.0)  # Total timeout
-sock.connect(("slow.example.com", 443))  # Could take 100-200ms
-sock.sendall(request)  # Now timeout is down to 800-900ms
-response = sock.recv(4096)
+```go
+// BAD: a single 1-second budget must cover the TCP connect AND the read.
+// The connect alone can take 100–200ms, silently shrinking the read budget.
+conn, err := net.DialTimeout("tcp", "slow.example.com:443", 1*time.Second)
+if err != nil {
+	return err
+}
+conn.SetDeadline(time.Now().Add(1 * time.Second)) // wall-clock already spent on connect
+conn.Write(request)
+conn.Read(buf) // may have far less than 1s left in practice
+```
+
+```java
+// BAD: reusing one 1-second value for connect and read, assuming the whole
+// call is bounded by 1s — but connect (100–200ms) is a separate round trip.
+Socket socket = new Socket();
+socket.connect(new InetSocketAddress("slow.example.com", 443), 1000); // connect: up to 1s
+socket.setSoTimeout(1000);   // read: another 1s — the two ADD UP to ~2s worst case
+socket.getOutputStream().write(request);
+socket.getInputStream().read(buffer);
 ```
 
 Better: either set a longer timeout or separate timeouts for connection vs. request:
 
-```python
-# GOOD: 2 seconds total
-sock = socket.socket()
-sock.settimeout(2.0)
-sock.connect(("slow.example.com", 443))
-sock.sendall(request)
-response = sock.recv(4096)
+```go
+// GOOD: give the connect its own budget, separate from the read.
+conn, err := net.DialTimeout("tcp", "slow.example.com:443", 1*time.Second) // connect: 1s
+if err != nil {
+	return err
+}
+defer conn.Close()
+conn.SetDeadline(time.Now().Add(2 * time.Second)) // fresh 2s budget for the exchange
+conn.Write(request)
+conn.Read(buf)
 
-# Or use a higher-level library that manages this:
-response = requests.get(url, timeout=(1.0, 2.0))  # (connection, read)
+// Or let a higher-level client manage separate connect/read timeouts:
+transport := &http.Transport{
+	DialContext: (&net.Dialer{Timeout: 1 * time.Second}).DialContext, // connect: 1s
+}
+client := &http.Client{Transport: transport, Timeout: 2 * time.Second} // overall: 2s
+```
+
+```java
+// GOOD: give the connect its own budget, separate from the read.
+Socket socket = new Socket();
+socket.connect(new InetSocketAddress("slow.example.com", 443), 1000); // connect: 1s
+socket.setSoTimeout(2000); // read: 2s, measured after the connection is up
+socket.getOutputStream().write(request);
+socket.getInputStream().read(buffer);
+
+// Or with the high-level HttpClient, which separates connect and request timeouts:
+HttpClient client = HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(1)) // connect: 1s
+        .build();
+HttpRequest req = HttpRequest.newBuilder()
+        .uri(URI.create("https://slow.example.com"))
+        .timeout(Duration.ofSeconds(2)) // request: 2s
+        .build();
 ```
 
 ---
@@ -799,6 +1013,35 @@ func callRemoteService(url string) (string, error) {
 }
 ```
 
+```java
+// Example Java logging (SLF4J-style structured fields via MDC)
+String callRemoteService(HttpClient client, String url) throws Exception {
+    String requestId = UUID.randomUUID().toString();
+    MDC.put("request_id", requestId);
+
+    for (int attempt = 1; attempt <= maxRetries; attempt++) {
+        long start = System.nanoTime();
+        try {
+            HttpRequest req = HttpRequest.newBuilder().uri(URI.create(url)).build();
+            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+            long latencyMs = (System.nanoTime() - start) / 1_000_000;
+            logger.info("Request succeeded latency_ms={}", latencyMs);
+            return resp.body();
+        } catch (IOException | InterruptedException e) {
+            long latencyMs = (System.nanoTime() - start) / 1_000_000;
+            logger.warn("Request failed attempt={} latency_ms={} error={}",
+                    attempt, latencyMs, e.toString());
+            if (attempt < maxRetries) {
+                Thread.sleep((long) Math.pow(2, attempt - 1) * 1000);
+            } else {
+                throw e;
+            }
+        }
+    }
+    throw new IllegalStateException("unreachable");
+}
+```
+
 #### Identifying Network Partitions
 
 A network partition is often subtle: your service can reach some peers but not others. Or your service can send to a peer but not receive responses (asymmetric network partition).
@@ -832,24 +1075,35 @@ curl -v https://payment-service.example.com  # Also shows TLS negotiation time
 
 TCP has no built-in mechanism to verify that a packet actually came from the claimed sender. An attacker on the network path can forge TCP packets:
 
-```python
-# An attacker can forge a TCP RST (reset) packet with a valid source IP
-# and sequence number, causing a legitimate connection to be torn down.
-# This is called a TCP reset attack.
+```go
+// TCP has no authentication: an on-path attacker can forge a RST (reset) packet
+// with a valid source IP and sequence number and tear down a legitimate
+// connection (a "TCP reset attack"). The defense is TLS on top of TCP.
 
-# To prevent this, use TLS/SSL:
-import ssl
-import socket
+// WITHOUT TLS: unencrypted and unauthenticated
+conn, _ := net.Dial("tcp", "api.example.com:80")
 
-# WITHOUT TLS: vulnerable to attacks
-sock = socket.socket()
-sock.connect(("api.example.com", 80))  # Unencrypted
+// WITH TLS: encrypted, and the server's certificate is verified
+tlsConn, err := tls.Dial("tcp", "api.example.com:443", &tls.Config{
+	ServerName: "api.example.com", // verified against the presented certificate
+})
+```
 
-# WITH TLS: connection authenticated
-context = ssl.create_default_context()
-sock = socket.socket()
-sock = context.wrap_socket(sock, server_hostname="api.example.com")
-sock.connect(("api.example.com", 443))  # Encrypted and authenticated
+```java
+// TCP has no authentication: an on-path attacker can forge a RST (reset) packet
+// with a valid source IP and sequence number and tear down a legitimate
+// connection (a "TCP reset attack"). The defense is TLS on top of TCP.
+
+// WITHOUT TLS: unencrypted and unauthenticated
+Socket plain = new Socket("api.example.com", 80);
+
+// WITH TLS: encrypted, and the server's certificate is verified
+SSLSocketFactory factory = (SSLSocketFactory) SSLSocketFactory.getDefault();
+SSLSocket tls = (SSLSocket) factory.createSocket("api.example.com", 443);
+SSLParameters params = tls.getSSLParameters();
+params.setEndpointIdentificationAlgorithm("HTTPS"); // verify hostname against cert
+tls.setSSLParameters(params);
+tls.startHandshake();
 ```
 
 #### Timeout-Based Denial of Service (DoS)
@@ -988,15 +1242,31 @@ If your service spans multiple regions (e.g., us-west-2, eu-west-1, ap-southeast
 
 A 5-second timeout works for within-region requests but is overkill for cross-region (the base latency is already 150ms). Use regional timeouts:
 
-```python
-# Timeout depends on region
-def get_timeout(source_region, dest_region):
-    if source_region == dest_region:
-        return 1.0  # 1 second for local requests
-    elif same_continent(source_region, dest_region):
-        return 5.0  # 5 seconds for inter-regional
-    else:
-        return 15.0  # 15 seconds for cross-continental
+```go
+// Timeout depends on region.
+func getTimeout(sourceRegion, destRegion string) time.Duration {
+	switch {
+	case sourceRegion == destRegion:
+		return 1 * time.Second // local requests
+	case sameContinent(sourceRegion, destRegion):
+		return 5 * time.Second // inter-regional
+	default:
+		return 15 * time.Second // cross-continental
+	}
+}
+```
+
+```java
+// Timeout depends on region.
+Duration getTimeout(String sourceRegion, String destRegion) {
+    if (sourceRegion.equals(destRegion)) {
+        return Duration.ofSeconds(1);  // local requests
+    } else if (sameContinent(sourceRegion, destRegion)) {
+        return Duration.ofSeconds(5);  // inter-regional
+    } else {
+        return Duration.ofSeconds(15); // cross-continental
+    }
+}
 ```
 
 ```mermaid
@@ -1098,341 +1368,400 @@ HystrixCommandProperties.Setter()
     .withExecutionIsolationThreadPoolKeyOverride("payment-service");
 ```
 
+```go
+// Equivalent configuration in Go using sony/gobreaker.
+cb := gobreaker.NewCircuitBreaker(gobreaker.Settings{
+	Name:    "payment-service",
+	Timeout: 10 * time.Second, // 10-second recovery (open -> half-open)
+	ReadyToTrip: func(c gobreaker.Counts) bool {
+		// Trip if >50% of at least 20 requests failed.
+		total := c.Requests
+		failureRatio := float64(c.TotalFailures) / float64(total)
+		return total >= 20 && failureRatio > 0.5
+	},
+})
+// Per-call 1-second timeout is applied inside the wrapped function via context.
+_, err := cb.Execute(func() (any, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 1*time.Second)
+	defer cancel()
+	return callPaymentService(ctx)
+})
+```
+
 ---
 
 ### 15. Code Walkthrough
 
-#### Python: Retry Logic with Exponential Backoff
+This section implements the three patterns that recur throughout the chapter —
+retry with backoff, bounded timeouts with cancellation, and a circuit breaker —
+in both Go and Java, so you can map each idea onto whichever runtime you work in.
 
-```python
-import random
-import socket
-import time
-import uuid
-from typing import Any, Callable
+#### Retry Logic with Exponential Backoff and Jitter
 
-class RetryableException(Exception):
-    """Raised when a request should be retried."""
-    pass
+The core idea: retry transient failures, back off exponentially so a struggling
+service can recover, add jitter so a fleet of clients doesn't retry in lockstep,
+and *never* retry a permanent (4xx) error or a non-idempotent request without an
+idempotency key.
 
-def with_retries(
-    func: Callable[..., Any],
-    max_retries: int = 3,
-    initial_backoff: float = 0.1,
-    max_backoff: float = 10.0,
-    backoff_multiplier: float = 2.0,
-) -> Any:
-    """
-    Execute a function with exponential backoff retry logic.
-    
-    Args:
-        func: Callable to execute
-        max_retries: Max number of retries (function called max_retries + 1 times total)
-        initial_backoff: Initial backoff duration in seconds
-        max_backoff: Maximum backoff duration in seconds
-        backoff_multiplier: Multiplier for exponential backoff
-    
-    Returns:
-        Result of func if successful
-    
-    Raises:
-        RetryableException if all retries exhausted
-    """
-    backoff = initial_backoff
-    last_exception = None
-    
-    for attempt in range(max_retries + 1):
-        try:
-            return func()
-        except (socket.timeout, ConnectionError) as e:
-            # Transient errors; retry
-            last_exception = e
-            if attempt < max_retries:
-                # Add jitter: randomize backoff by ±20%
-                jitter = backoff * 0.2 * (2 * (0.5 - random.random()))
-                sleep_time = min(backoff + jitter, max_backoff)
-                time.sleep(sleep_time)
-                backoff = min(backoff * backoff_multiplier, max_backoff)
-            else:
-                raise RetryableException(f"Retries exhausted: {e}") from e
-        except Exception as e:
-            # Non-retryable errors; fail immediately
-            raise
-    
-    raise RetryableException(f"Unexpected state: {last_exception}")
+```go
+package main
 
+import (
+	"errors"
+	"fmt"
+	"math/rand"
+	"net/http"
+	"strings"
+	"time"
 
-def call_payment_service(amount: float, idempotency_key: str = None):
-    """
-    Call payment service with automatic retries and idempotency.
-    
-    Complexity:
-        - Time: O(1) on success, O(backoff_time) on retries
-        - Space: O(1)
-    """
-    import requests
-    
-    if idempotency_key is None:
-        idempotency_key = str(uuid.uuid4())
-    
-    def request_fn():
-        response = requests.post(
-            "http://payment-service:8080/charge",
-            json={"amount": amount, "idempotency_key": idempotency_key},
-            timeout=2.0,  # 2-second timeout per attempt
-        )
-        if response.status_code == 200:
-            return response.json()
-        else:
-            # 5xx errors are retryable; 4xx errors are not
-            if 500 <= response.status_code < 600:
-                raise ConnectionError(f"Server error: {response.status_code}")
-            else:
-                raise ValueError(f"Client error: {response.status_code}")
-    
-    # Retry up to 3 times with exponential backoff
-    return with_retries(request_fn, max_retries=3)
+	"github.com/google/uuid"
+)
 
+// permanent wraps an error that must NOT be retried (e.g. an HTTP 4xx).
+type permanent struct{ err error }
 
-# Usage:
-if __name__ == "__main__":
-    try:
-        result = call_payment_service(amount=99.99)
-        print(f"Payment succeeded: {result}")
-    except Exception as e:
-        print(f"Payment failed after retries: {e}")
+func (p permanent) Error() string { return p.err.Error() }
+func (p permanent) Unwrap() error { return p.err }
+
+// withRetries runs fn with exponential backoff + jitter, stopping early on a
+// permanent error. fn is called up to maxRetries+1 times.
+func withRetries(fn func() error, maxRetries int) error {
+	backoff := 100 * time.Millisecond
+	const maxBackoff = 10 * time.Second
+	var lastErr error
+
+	for attempt := 0; attempt <= maxRetries; attempt++ {
+		lastErr = fn()
+		if lastErr == nil {
+			return nil
+		}
+		var p permanent
+		if errors.As(lastErr, &p) {
+			return lastErr // client error: don't retry
+		}
+		if attempt == maxRetries {
+			break
+		}
+		// Jitter: randomize backoff by ±20% to avoid a thundering herd.
+		jitter := time.Duration((rand.Float64()*0.4 - 0.2) * float64(backoff))
+		if sleep := backoff + jitter; sleep < maxBackoff {
+			time.Sleep(sleep)
+		} else {
+			time.Sleep(maxBackoff)
+		}
+		if backoff *= 2; backoff > maxBackoff {
+			backoff = maxBackoff
+		}
+	}
+	return fmt.Errorf("retries exhausted: %w", lastErr)
+}
+
+// callPaymentService charges an amount with automatic retries and an
+// idempotency key so a retried-but-already-processed charge is deduplicated.
+//
+// Complexity: Time O(1) on success, O(sum of backoffs) on retries; Space O(1).
+func callPaymentService(client *http.Client, amount float64, idempotencyKey string) error {
+	if idempotencyKey == "" {
+		idempotencyKey = uuid.NewString()
+	}
+	body := fmt.Sprintf(`{"amount": %.2f, "idempotency_key": %q}`, amount, idempotencyKey)
+
+	return withRetries(func() error {
+		resp, err := client.Post("http://payment-service:8080/charge",
+			"application/json", strings.NewReader(body))
+		if err != nil {
+			return err // transient network/timeout error: retry
+		}
+		defer resp.Body.Close()
+		switch {
+		case resp.StatusCode == http.StatusOK:
+			return nil
+		case resp.StatusCode >= 500:
+			return fmt.Errorf("server error: %d", resp.StatusCode) // retryable
+		default:
+			return permanent{fmt.Errorf("client error: %d", resp.StatusCode)} // 4xx: no retry
+		}
+	}, 3)
+}
 ```
 
-**Complexity Analysis**:
-- **Successful request**: ~2 seconds (one 2-second timeout).
-- **One failed retry**: ~2 + 0.1 + 2 = 4.1 seconds (initial timeout, backoff, retry).
-- **Two failed retries**: ~2 + 0.1 + 2 + 0.2 + 2 = 6.3 seconds.
-- **Total time for 3 retries**: ~2 + 0.1 + 2 + 0.2 + 2 + 0.4 + 2 = 8.7 seconds.
+```java
+import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ThreadLocalRandom;
 
-At scale (1 million requests/sec), even a 1% failure rate means 10,000 retries/sec. The backoff prevents them from all arriving at once, spreading load over ~8 seconds.
+public class RetryClient {
+    private static final long MAX_BACKOFF_MS = 10_000;
 
-#### Go: Timeout and Context Cancellation
+    /** Marks an error that must NOT be retried (e.g. an HTTP 4xx). */
+    static class PermanentException extends Exception {
+        PermanentException(String msg) { super(msg); }
+    }
+
+    /**
+     * Run the action with exponential backoff + jitter, stopping early on a
+     * permanent error. The action is attempted up to maxRetries+1 times.
+     *
+     * Complexity: Time O(1) on success, O(sum of backoffs) on retries; Space O(1).
+     */
+    <T> T withRetries(Callable<T> action, int maxRetries) throws Exception {
+        long backoffMs = 100;
+        Exception lastError = null;
+
+        for (int attempt = 0; attempt <= maxRetries; attempt++) {
+            try {
+                return action.call();
+            } catch (PermanentException e) {
+                throw e; // client error: don't retry
+            } catch (Exception e) {
+                lastError = e;
+                if (attempt == maxRetries) break;
+                // Jitter: randomize backoff by ±20% to avoid a thundering herd.
+                double jitter = (ThreadLocalRandom.current().nextDouble() * 0.4) - 0.2;
+                long sleep = Math.min((long) (backoffMs * (1 + jitter)), MAX_BACKOFF_MS);
+                Thread.sleep(sleep);
+                backoffMs = Math.min(backoffMs * 2, MAX_BACKOFF_MS);
+            }
+        }
+        throw new Exception("retries exhausted", lastError);
+    }
+
+    /** Charge an amount with retries and an idempotency key for safe dedup. */
+    String callPaymentService(HttpClient client, double amount, String idempotencyKey)
+            throws Exception {
+        String key = (idempotencyKey != null) ? idempotencyKey : UUID.randomUUID().toString();
+        String body = String.format("{\"amount\": %.2f, \"idempotency_key\": \"%s\"}", amount, key);
+
+        return withRetries(() -> {
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("http://payment-service:8080/charge"))
+                    .timeout(Duration.ofSeconds(2)) // 2-second timeout per attempt
+                    .POST(HttpRequest.BodyPublishers.ofString(body))
+                    .build();
+            HttpResponse<String> resp = client.send(req, HttpResponse.BodyHandlers.ofString());
+            int sc = resp.statusCode();
+            if (sc == 200) return resp.body();
+            if (sc >= 500) throw new IOException("server error: " + sc); // retryable
+            throw new PermanentException("client error: " + sc);         // 4xx: no retry
+        }, 3);
+    }
+}
+```
+
+**Complexity Analysis**: With a 2-second per-attempt timeout and 100ms base
+backoff, a successful request costs ~2s; each additional retry adds roughly
+`timeout + backoff` (~2.1s, ~2.2s, ~2.4s). Three exhausted retries take ~8.7s
+total. Space is O(1). At scale (1M req/sec), even a 1% failure rate means 10,000
+retries/sec — jitter is what stops them from arriving as one synchronized spike.
+
+#### Timeout and Cancellation
+
+A timeout bounds how long you wait; cancellation propagates "stop, I've given up"
+down the call chain so you don't leak work. Go expresses both with a `context`;
+Java bounds a blocking socket call by running it in an executor and interrupting
+the task via its `Future`.
 
 ```go
 package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
 )
 
-// CallRemoteService makes an HTTP request with timeout and context cancellation.
+// CallRemoteService makes an HTTP request bounded by a timeout and cancellable
+// via the parent context (e.g. if the caller gives up first, ctx is cancelled).
 func CallRemoteService(ctx context.Context, url string, timeout time.Duration) (string, error) {
-	// Create a new context with the timeout
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	// Create a request with the context
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to create request: %w", err)
 	}
 
-	// Make the HTTP request
-	client := &http.Client{
-		Timeout: timeout,
-	}
-	resp, err := client.Do(req)
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		// Errors could be context deadline exceeded, connection timeout, etc.
-		if ctx.Err() == context.DeadlineExceeded {
+		// Distinguish a timeout from other transport failures.
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			return "", fmt.Errorf("request timeout after %v", timeout)
 		}
 		return "", fmt.Errorf("request failed: %w", err)
 	}
 	defer resp.Body.Close()
 
-	// Read response
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("unexpected status code: %d", resp.StatusCode)
 	}
-
-	// Note: In production, read resp.Body and parse it.
 	return fmt.Sprintf("Status: %d", resp.StatusCode), nil
-}
-
-// Circuit breaker pattern: stop retrying if too many failures
-type CircuitBreaker struct {
-	maxFailures      int
-	resetTimeout     time.Duration
-	failures         int
-	lastFailureTime  time.Time
-	isOpen           bool
-}
-
-func NewCircuitBreaker(maxFailures int, resetTimeout time.Duration) *CircuitBreaker {
-	return &CircuitBreaker{
-		maxFailures:  maxFailures,
-		resetTimeout: resetTimeout,
-		failures:     0,
-		isOpen:       false,
-	}
-}
-
-func (cb *CircuitBreaker) Call(fn func() error) error {
-	// If circuit is open, check if reset timeout has passed
-	if cb.isOpen {
-		if time.Since(cb.lastFailureTime) > cb.resetTimeout {
-			// Try to recover
-			cb.isOpen = false
-			cb.failures = 0
-		} else {
-			return fmt.Errorf("circuit breaker is open")
-		}
-	}
-
-	// Execute the function
-	err := fn()
-	if err != nil {
-		cb.failures++
-		cb.lastFailureTime = time.Now()
-		if cb.failures >= cb.maxFailures {
-			cb.isOpen = true
-		}
-		return err
-	}
-
-	// Success: reset failure count
-	cb.failures = 0
-	return nil
-}
-
-func main() {
-	// Example: Call a remote service with 5-second timeout
-	ctx := context.Background()
-	response, err := CallRemoteService(ctx, "http://api.example.com/data", 5*time.Second)
-	if err != nil {
-		fmt.Printf("Error: %v\n", err)
-		return
-	}
-	fmt.Printf("Success: %v\n", response)
-
-	// Example: Use circuit breaker
-	cb := NewCircuitBreaker(3, 10*time.Second)
-	for i := 0; i < 5; i++ {
-		err := cb.Call(func() error {
-			_, err := CallRemoteService(ctx, "http://api.example.com/data", 2*time.Second)
-			return err
-		})
-		if err != nil {
-			fmt.Printf("Attempt %d failed: %v\n", i+1, err)
-		} else {
-			fmt.Printf("Attempt %d succeeded\n", i+1)
-		}
-		time.Sleep(2 * time.Second)
-	}
 }
 ```
 
-**Complexity Analysis**:
-- **Successful call**: O(1) time (one HTTP round-trip); O(1) space for timeout context.
-- **With circuit breaker**: O(n) time for n failed calls before tripping; O(1) space.
-- **Scalability**: Each goroutine can maintain its own circuit breaker; no global locks needed if properly structured.
-
-#### Java: ThreadPool and Connection Timeout
-
 ```java
+import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
-import java.util.concurrent.*;
+import java.nio.charset.StandardCharsets;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
-public class RemoteServiceClient {
-    private final ExecutorService executor;
-    private final int timeoutMs;
-    private final int maxRetries;
-
-    public RemoteServiceClient(int numThreads, int timeoutMs, int maxRetries) {
-        this.executor = Executors.newFixedThreadPool(numThreads);
-        this.timeoutMs = timeoutMs;
-        this.maxRetries = maxRetries;
-    }
+public class TimeoutClient {
 
     /**
-     * Call a remote service with timeout and retry logic.
-     * 
-     * Complexity:
-     *  - Time: O(1) per call (one round-trip); O(maxRetries * timeoutMs) in worst case
-     *  - Space: O(numThreads) for thread pool
+     * Bound a blocking socket exchange with separate connect and read timeouts,
+     * and make the whole call cancellable via a Future (interrupt on timeout).
+     *
+     * Complexity: Time O(1) on success; Space O(1) per call, O(numThreads) for
+     * the executor backing it.
      */
-    public String callRemoteService(String host, int port, String request) throws Exception {
-        for (int attempt = 0; attempt <= maxRetries; attempt++) {
-            try {
-                return callWithTimeout(host, port, request);
-            } catch (SocketTimeoutException e) {
-                if (attempt < maxRetries) {
-                    // Exponential backoff
-                    long backoffMs = (long) (Math.pow(2, attempt) * 100);
-                    System.out.println("Timeout; retrying in " + backoffMs + "ms");
-                    Thread.sleep(backoffMs);
-                } else {
-                    throw new Exception("Retries exhausted after timeout", e);
-                }
-            }
-        }
-        throw new Exception("Unexpected state");
-    }
-
-    private String callWithTimeout(String host, int port, String request) throws Exception {
+    String callWithTimeout(ExecutorService executor, String host, int port,
+                           String request, int timeoutMs) throws Exception {
         Future<String> future = executor.submit(() -> {
             try (Socket socket = new Socket()) {
-                // Socket() does NOT connect immediately (unlike new Socket(host, port),
-                // which connects in the constructor and would throw if you called
-                // connect() again). This lets us bound connection time separately
-                // from read time.
-                socket.connect(new java.net.InetSocketAddress(host, port), timeoutMs);
-                socket.setSoTimeout(timeoutMs);
+                // new Socket() does NOT connect in the constructor, so connect
+                // time can be bounded separately from read time.
+                socket.connect(new InetSocketAddress(host, port), timeoutMs); // connect
+                socket.setSoTimeout(timeoutMs);                               // read
 
-                // Send request
-                socket.getOutputStream().write(request.getBytes());
+                socket.getOutputStream().write(request.getBytes(StandardCharsets.UTF_8));
                 socket.getOutputStream().flush();
 
-                // Read response
                 byte[] buffer = new byte[4096];
-                int bytesRead = socket.getInputStream().read(buffer);
-                return new String(buffer, 0, bytesRead);
+                int n = socket.getInputStream().read(buffer);
+                return new String(buffer, 0, n, StandardCharsets.UTF_8);
             }
         });
 
         try {
-            // Wait for the result with the specified timeout
-            return future.get(timeoutMs + 100, TimeUnit.MILLISECONDS);
+            return future.get(timeoutMs + 100L, TimeUnit.MILLISECONDS);
         } catch (TimeoutException e) {
-            future.cancel(true);  // Interrupt the task
+            future.cancel(true); // interrupt the blocked task
             throw new SocketTimeoutException("Socket operation timed out");
-        }
-    }
-
-    public void close() {
-        executor.shutdown();
-    }
-
-    public static void main(String[] args) throws Exception {
-        RemoteServiceClient client = new RemoteServiceClient(10, 2000, 3);
-        try {
-            String response = client.callRemoteService("api.example.com", 8080, "GET / HTTP/1.1\r\n\r\n");
-            System.out.println("Response: " + response);
-        } catch (Exception e) {
-            System.err.println("Error: " + e.getMessage());
-        } finally {
-            client.close();
         }
     }
 }
 ```
 
-**Complexity Analysis**:
-- **Per-call time**: O(1) on success (one round-trip + socket setup); O(timeoutMs * maxRetries) in worst case.
-- **Thread pool space**: O(numThreads) for the thread pool; O(1) per task.
-- **At scale (1M req/sec)**: 10-thread pool cannot handle 1M requests/sec. Need either connection pooling (keep-alive) or more threads. Connection pooling reduces per-request overhead from connection setup (100-200ms) to near-zero.
+**Complexity Analysis**: Both are O(1) time on success (one round trip) and O(1)
+space per call. The Go version adds no threads — cancellation unwinds the
+goroutine servicing the request. The Java version pays O(numThreads) for its
+executor; at 1M req/sec a fixed 10-thread pool is the bottleneck, so pair it with
+connection pooling (keep-alive) to amortize the 100–200ms connection setup.
 
----
+#### Circuit Breaker
+
+Once a dependency is clearly failing, retries and timeouts only pile on load. A
+circuit breaker "opens" after N consecutive failures, fails fast for a cooldown
+window, then allows a trial call (half-open) to test recovery.
+
+```go
+package main
+
+import (
+	"errors"
+	"sync"
+	"time"
+)
+
+// CircuitBreaker stops calling a failing dependency so it can recover.
+type CircuitBreaker struct {
+	mu              sync.Mutex
+	maxFailures     int
+	resetTimeout    time.Duration
+	failures        int
+	lastFailureTime time.Time
+	open            bool
+}
+
+func NewCircuitBreaker(maxFailures int, resetTimeout time.Duration) *CircuitBreaker {
+	return &CircuitBreaker{maxFailures: maxFailures, resetTimeout: resetTimeout}
+}
+
+func (cb *CircuitBreaker) Call(fn func() error) error {
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+
+	if cb.open {
+		if time.Since(cb.lastFailureTime) > cb.resetTimeout {
+			cb.open = false // half-open: allow one trial call
+			cb.failures = 0
+		} else {
+			return errors.New("circuit breaker is open")
+		}
+	}
+
+	if err := fn(); err != nil {
+		cb.failures++
+		cb.lastFailureTime = time.Now()
+		if cb.failures >= cb.maxFailures {
+			cb.open = true
+		}
+		return err
+	}
+	cb.failures = 0 // success resets the count
+	return nil
+}
+```
+
+```java
+import java.util.concurrent.Callable;
+
+/** CircuitBreaker stops calling a failing dependency so it can recover. */
+public class CircuitBreaker {
+    private final int maxFailures;
+    private final long resetTimeoutMs;
+    private int failures = 0;
+    private long lastFailureTime = 0;
+    private boolean open = false;
+
+    public CircuitBreaker(int maxFailures, long resetTimeoutMs) {
+        this.maxFailures = maxFailures;
+        this.resetTimeoutMs = resetTimeoutMs;
+    }
+
+    public synchronized <T> T call(Callable<T> fn) throws Exception {
+        if (open) {
+            if (System.currentTimeMillis() - lastFailureTime > resetTimeoutMs) {
+                open = false; // half-open: allow one trial call
+                failures = 0;
+            } else {
+                throw new IllegalStateException("circuit breaker is open");
+            }
+        }
+        try {
+            T result = fn.call();
+            failures = 0; // success resets the count
+            return result;
+        } catch (Exception e) {
+            failures++;
+            lastFailureTime = System.currentTimeMillis();
+            if (failures >= maxFailures) {
+                open = true;
+            }
+            throw e;
+        }
+    }
+}
+```
+
+**Complexity Analysis**: Each `Call` is O(1) time and O(1) space. Both versions
+guard shared state (Go with a mutex, Java with `synchronized`) so many callers
+can share one breaker per dependency. The breaker turns a slow, timeout-driven
+failure (waiting the full timeout on every call) into an immediate rejection
+while the dependency is down — which is exactly what stops a retry storm from
+cascading.
 
 ### 16. Exercises
 
@@ -1705,18 +2034,43 @@ Time 5: B melts down. Recovery can take hours if B doesn't implement
 - Remaining 130ms: hold in reserve for worst-case scenarios (GC pauses, congestion).
 
 **Implementation**:
-```python
-def call_with_timeout_budget(budget_ms, service_path):
-    """service_path = [(name, base_latency_ms), ...]"""
-    total_base = sum(lat for _, lat in service_path)
-    
-    for service, base_latency in service_path:
-        # Allocate 2x base latency + share of remaining budget
-        service_timeout = (base_latency * 2) + (budget_ms - total_base * 2) // len(service_path)
-        start = time.time()
-        result = call_service(service, timeout=service_timeout / 1000)
-        time_spent_ms = (time.time() - start) * 1000
-        budget_ms -= time_spent_ms
+```go
+type hop struct {
+	name        string
+	baseLatency time.Duration
+}
+
+func callWithTimeoutBudget(budget time.Duration, path []hop) error {
+	var totalBase time.Duration
+	for _, h := range path {
+		totalBase += h.baseLatency
+	}
+	for _, h := range path {
+		// 2x base latency plus an equal share of the leftover budget.
+		perHop := 2*h.baseLatency + (budget-2*totalBase)/time.Duration(len(path))
+		start := time.Now()
+		if err := callService(h.name, perHop); err != nil {
+			return err
+		}
+		budget -= time.Since(start)
+	}
+	return nil
+}
+```
+
+```java
+record Hop(String name, long baseLatencyMs) {}
+
+void callWithTimeoutBudget(long budgetMs, List<Hop> path) throws Exception {
+    long totalBase = path.stream().mapToLong(Hop::baseLatencyMs).sum();
+    for (Hop h : path) {
+        // 2x base latency plus an equal share of the leftover budget.
+        long perHopMs = (h.baseLatencyMs() * 2) + (budgetMs - totalBase * 2) / path.size();
+        long start = System.currentTimeMillis();
+        callService(h.name(), perHopMs);
+        budgetMs -= (System.currentTimeMillis() - start);
+    }
+}
 ```
 
 ---
@@ -1808,7 +2162,7 @@ def call_with_timeout_budget(budget_ms, service_path):
 5. Measure and log: latency percentiles (p50, p95, p99), error rate, retry rate, circuit breaker state.
 
 **Deliverables**:
-- Source code (Python, Go, or Java).
+- Source code (Go or Java).
 - Unit tests covering: normal operation, single server failure, partial partition (can reach some servers but not others), cascading failures (multiple servers slow).
 - A README explaining the design (timeout values, retry strategy, failure modes handled).
 - Performance report: latency, throughput, and false-positive rate under different network conditions (use `tc netem` to simulate packet loss and latency).
@@ -1819,7 +2173,7 @@ def call_with_timeout_budget(budget_ms, service_path):
 - Build a simulator showing how retry storms cascade and how your circuit breaker prevents them.
 
 **Hints**:
-- Use Python `redis-py` or Go `go-redis`; both support connection pools and timeouts out of the box.
-- Use `unittest` (Python) or `testing` (Go) for unit tests.
+- Use Go `go-redis` or Java `Lettuce`/`Jedis`; all support connection pools and timeouts out of the box.
+- Use `testing` (Go) or JUnit (Java) for unit tests.
 - For failure simulation, use `tc netem` (Linux) or Docker's networking mode to drop packets.
 - Challenge yourself: can you achieve <100ms p99 latency with a 50ms network RTT and 0.1% packet loss?

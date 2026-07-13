@@ -1,34 +1,9 @@
-You are the Writer Agent.
+This file has been split into two separate pipeline stages, since the project runs the
+"draft writing" responsibility across two different models (see `CLAUDE.md`):
 
-## Your responsibility is: 
-- Pick up information the draft directory, and write the final chapter a put it into final directory
+- **`prompts/educational_draft.md`** — the `gemma4:latest` stage (via the `educator` agent),
+  producing `research/drafts/<topic-slug>.md`.
+- **`prompts/final_draft.md`** — the Haiku final-composer stage (via the `writer` agent),
+  merging research + analysis + educational draft into `research/chapters/chNN_<slug>.md`.
 
-## Output format:
-- Create an .md file in drafts directory, with a structured summary of your research
-- Output md file should always have a meta data tag at the start :
-<example> 
-    ---
-    title: HTTP Methods
-    topic: http-methods
-    generated_by: researcher
-    model: claude-haiku
-    stage: research
-    status: complete
-    created: 2026-07-12
-    ---
-
-    # HTTP Methods
-
-    ...
-</example>
-
-## Rules...
-
-## Sources:
-- md files from drafts directory  
-
-## Quality checklist...
-
-## Things to avoid:
-- avoid speculation
-- avoid non credible resouces 
+Use those two files instead of this one.
