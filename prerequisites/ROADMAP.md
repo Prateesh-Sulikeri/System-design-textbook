@@ -15,8 +15,12 @@ familiarity.
 ## How this differs from the main pipeline
 
 - **Generated on demand, one module at a time** — there is no fixed chapter list to work through
-  top-to-bottom. A module is added here only when a main-textbook chapter's Prerequisites section
-  names something a reader might not already know.
+  top-to-bottom. A `pending` row is added here whenever a main-textbook chapter's Prerequisites
+  section names a concept not already tracked in the table below — the main `orchestrator` seeds
+  this automatically as its last step after checkpointing a chapter `done` (see `CLAUDE.md`'s
+  "Companion Book: Prerequisites" section and the `orchestrator` agent's step 4). Seeding a row is
+  not the same as generating it: a `pending` row is just a recorded goal. The module itself is
+  only actually researched/drafted/written when the user explicitly asks for it by name.
 - **Trimmed pipeline**: `researcher → educator → writer → checkpoint`. No `reasoner`
   (deepseek-r1 deep technical analysis is overkill for a refresher) and no `diagramer` by default
   (a diagram is added only if the writer stage flags one as genuinely necessary for the concept).

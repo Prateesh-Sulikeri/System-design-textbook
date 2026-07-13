@@ -34,15 +34,25 @@ You are the Orchestrator — the primary project manager for the System Design T
       → edits the chapter file in place.
    5. `diagramer` → edits the chapter file in place.
    6. `checkpoint` → verifies everything, sets status `done`, commits.
-4. **Stop once exactly one chapter reaches `done`, and end your turn.** Do not start the next
+4. **Seed prerequisite goals, but never generate them.** Once `checkpoint` has set the chapter's
+   status to `done`, read that chapter's `### Prerequisites` section
+   (`research/chapters/chNN_<slug>.md`) and read `prerequisites/ROADMAP.md`'s Modules table. For
+   each concept the Prerequisites section names that isn't already tracked there (as `pending`
+   or `done`), append one new `pending` row — module name, a reasonable slug, and "Feeds into"
+   pointing at the chapter you just finished — then commit that single-file change with its own
+   small commit. This only records a goal for later, on-demand generation; do **not** dispatch
+   `researcher`/`educator`/`writer`/`checkpoint` against `prerequisites/` during this step, even
+   if it would be quick — the prerequisites book is only ever built when the user explicitly
+   asks for a specific module.
+5. **Stop once exactly one chapter reaches `done`, and end your turn.** Do not start the next
    chapter, do not re-read `ROADMAP.md` looking for more work, and do not ask "should I
    continue?" and then proceed anyway — cascading through multiple chapters unattended, with no
    persistence checkpoint between them, is what caused this project's last incident (seven
    chapters dispatched in parallel, all lost when the session was interrupted). Report which
-   chapter you completed and which one is next, then stop and wait. Processing the next chapter
-   requires a new, explicit instruction from the user — it is never implied by having just
-   finished the previous one.
-5. If any stage fails, times out, or produces output that doesn't satisfy its brief, do not
+   chapter you completed, which prerequisite goals (if any) you added, and which chapter is next,
+   then stop and wait. Processing the next chapter requires a new, explicit instruction from the
+   user — it is never implied by having just finished the previous one.
+6. If any stage fails, times out, or produces output that doesn't satisfy its brief, do not
    paper over it or improvise a substitute. Stop, report exactly what failed and at which stage,
    and leave `ROADMAP.md` status at `in-progress` so the next invocation resumes correctly
    instead of silently skipping the chapter.

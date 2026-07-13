@@ -30,3 +30,5 @@ This is Volume I of a planned four-volume textbook on system design, written for
 
 **How to read it.** Read Part I and Part II in order the first time; Part II leans on Part I's vocabulary throughout. Do the exercises — actually write answers, even short ones. Treat the "Challenge Project" at the end of each chapter as non-optional if you want the material to become judgment instead of trivia. Come back to this volume as a reference once you've read it once; it's built to be reread.
 
+**If a chapter's Prerequisites section names something you don't already know.** Each chapter opens with a short Prerequisites list of background it assumes rather than re-teaches. If any of that is unfamiliar, check *Prerequisites to System Design: A Quick Refresher* — a companion volume of short, on-demand modules (a few pages each, not full chapters) that exists specifically to backfill exactly that kind of gap before you start. It's generated one module at a time as chapters need it, so it may not yet cover everything; treat it as a first stop, not a guarantee.
+
