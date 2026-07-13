@@ -1,0 +1,98 @@
+@page {
+  size: A4;
+  margin: 2.2cm 2cm 2.4cm 2cm;
+  @bottom-center {
+    content: "Prerequisites to System Design · Refresher  —  " counter(page);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 8pt;
+    color: #9aa1ab;
+  }
+  @top-right {
+    content: string(module);
+    font-family: 'Helvetica Neue', Arial, sans-serif;
+    font-size: 8pt;
+    color: #9aa1ab;
+    font-style: italic;
+  }
+}
+@page cover { margin: 0; @bottom-center { content: none; } @top-right { content: none; } }
+@page toc { @top-right { content: none; } }
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'Georgia', 'Times New Roman', serif;
+  font-size: 10pt;
+  line-height: 1.58;
+  color: #1c1f24;
+}
+
+h2.module-title { string-set: module content(text); }
+
+h1, h2, h3, h4, h5 {
+  font-family: 'Helvetica Neue', Arial, sans-serif;
+  color: #0e1526;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+/* ---------------- COVER ---------------- */
+.cover {
+  page: cover;
+  height: 297mm;
+  background: linear-gradient(155deg, #0e1526 0%, #16213e 50%, #0a0f1e 100%);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 0 3.2cm;
+}
+.cover .kicker { font-family:'Helvetica Neue',Arial,sans-serif; text-transform:uppercase; letter-spacing:3px; font-size:10pt; color:#e0b04a; margin-bottom:16px; }
+.cover h1 { font-family:'Helvetica Neue',Arial,sans-serif; color:#fff; font-size:34pt; line-height:1.15; margin:0 0 8px 0; font-weight:800; }
+.cover .booktitle-sub { font-family:'Helvetica Neue',Arial,sans-serif; color:#8fa3c7; font-size:14pt; margin-bottom:26px; font-weight:300;}
+.cover .subtitle { font-family:'Helvetica Neue',Arial,sans-serif; font-size:12pt; color:#c7d2e0; max-width:13.5cm; line-height:1.55; margin-bottom:30px; }
+.cover .meta-row { display:flex; gap:36px; font-family:'Helvetica Neue',Arial,sans-serif; font-size:9pt; color:#8296b8; border-top:1px solid rgba(255,255,255,0.15); padding-top:16px; }
+.cover .meta-row div strong { display:block; color:#fff; font-size:10.5pt; margin-bottom:3px; }
+
+/* ---------------- TOC (flat list -- no Parts in this book) ---------------- */
+.toc-page { page: toc; page-break-before: always; page-break-after: always; }
+.toc-page h1 { font-size:24pt; margin-bottom:4px; }
+.toc-sub { font-family:'Helvetica Neue',Arial,sans-serif; color:#6b7280; font-size:9.5pt; margin-bottom:24px; }
+ul.toc-list { list-style:none; padding:0; margin:0; }
+ul.toc-list li a { text-decoration:none; color:#1c1f24; display:flex; flex-direction:column; font-family:'Helvetica Neue',Arial,sans-serif; padding:8px 2px; border-bottom:1px dotted #d7dbe0; }
+ul.toc-list li a .modtitle { font-size:11pt; font-weight:700; }
+ul.toc-list li a .modtitle::after { content: target-counter(attr(href), page); color:#9aa1ab; font-weight:600; margin-left:8px; float:right; }
+ul.toc-list li a .modfeeds { font-size:8.5pt; color:#6b7280; font-style:italic; margin-top:2px; }
+
+/* ---------------- MODULE CONTENT ---------------- */
+h2.module-title { page-break-before: always; font-size:19pt; border-bottom:3px solid #0e1526; padding-bottom:10px; margin:0 0 16px 0; }
+h3 { font-size:13pt; color:#0e1526; margin:24px 0 8px 0; border-left:4px solid #e0b04a; padding-left:8px; }
+
+p { margin: 6px 0 10px 0; text-align: justify; orphans:3; widows:3; }
+ul, ol { margin: 4px 0 12px 0; padding-left: 20px; }
+li { margin-bottom: 4px; }
+strong { color:#0e1526; }
+
+a { color:#1a4a8a; text-decoration: none; }
+a[href^="http"]:after { content: " \00B7 web"; font-size: 7pt; color:#8296b8; }
+
+/* Figures (unused today, kept for the day a prereq module needs a diagram) */
+figure.diagram { margin: 14px 0; text-align:center; page-break-inside: avoid; }
+figure.diagram img { max-width: 100%; max-height: 9.5cm; }
+
+/* Code (unused today, kept in case a future module includes a snippet) */
+pre { background:#f4f6fa; border:1px solid #dfe3ea; border-radius:4px; padding:10px 12px; overflow-x:auto; font-size:8pt; line-height:1.45; page-break-inside: avoid; margin: 10px 0 14px 0;}
+code { font-family:'Menlo','Consolas',monospace; font-size:8.3pt; }
+p code, li code { background:#f0f1f5; padding:1px 4px; border-radius:3px; color:#a3273e; }
+
+/* Admonitions (unused today, kept for consistency if a module ever uses one) */
+.admonition { border-radius:0 4px 4px 0; padding:10px 14px; margin:14px 0; font-size:9.3pt; border-left:5px solid #888; page-break-inside: avoid; }
+.admonition-title { font-family:'Helvetica Neue',Arial,sans-serif; font-weight:700; margin:0 0 4px 0; font-size:9.5pt; text-transform:uppercase; letter-spacing:0.4px; }
+.admonition p:last-child { margin-bottom:0; }
+.admonition.tip { background:#eefaf1; border-left-color:#1f9254; }
+.admonition.tip .admonition-title { color:#1f9254; }
+.admonition.insight { background:#eef4fc; border-left-color:#2266bb; }
+.admonition.insight .admonition-title { color:#2266bb; }
+
+hr { border:none; border-top:1px solid #e0e3e8; margin:22px 0; }
+blockquote:not(.admonition) { border-left:3px solid #d7dbe0; padding-left:12px; color:#4b5563; margin:10px 0; }
