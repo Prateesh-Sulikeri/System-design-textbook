@@ -187,7 +187,7 @@ generate it first as part of the same Important Notes invocation.
 | # | Chapter | Notes-Status | notes/chapters/ |
 |---|---|---|---|
 | 1 | The Network Is Not Reliable | `done` | ch01_networking.md |
-| 2 | Inside the Machine — Processes, Threads, and Concurrency | `pending` | ch02_concurrency.md |
+| 2 | Inside the Machine — Processes, Threads, and Concurrency | `done` | ch02_concurrency.md |
 | 3 | The Discipline of Estimation | `pending` | ch03_estimation.md |
 | 4 | Load Balancing | `pending` | ch04_load_balancing.md |
 | 5 | Caching | `pending` | ch05_caching.md |
@@ -266,11 +266,11 @@ has.
 - Volume III: 6 chapters (0 done)
 - Volume IV: 7 chapters (0 done)
 - **Total: 28 chapters, 1 done, 27 pending**
-- Important Notes: 0 of 28 done, 1 eligible now (Chapter 1 has reached `Status: done`)
-- Flashcards: 0 of 28 done, 1 eligible now (Chapter 1 has reached `Status: done`)
+- Important Notes: 2 of 28 done
+- Flashcards: 1 of 28 done, 1 more eligible now (Chapter 2 can begin once Main Textbook chapter reaches `Status: done`)
 
 ## Next chapter for the orchestrator to pick up
 
 **Main Textbook: Chapter 2 — Inside the Machine — Processes, Threads, and Concurrency** (first non-`done` row).
-**Important Notes: Chapter 1 — The Network Is Not Reliable** (first row where `Status: done` and `Notes-Status` is not `done`).
+**Important Notes: Chapter 3 — The Discipline of Estimation** (first row where `Notes-Status` is not `done`).
 **Flashcards: Chapter 1 — The Network Is Not Reliable** (first row where `Status: done` and `Flashcards-Status` is not `done`).
