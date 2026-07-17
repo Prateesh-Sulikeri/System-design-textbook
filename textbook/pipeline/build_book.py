@@ -1,13 +1,22 @@
 #!/usr/bin/env python
-"""Assemble Volume 1 chapters into a single styled PDF textbook."""
+"""Assemble Volume 1 chapters into a single styled PDF textbook.
+
+Chapter membership and order are read from the "## Volume I" table in the project's root
+ROADMAP.md at build time: only rows whose Status is `done` are included, in table order.
+Adding or reordering a chapter is a ROADMAP.md edit, not a code change. Part-level framing
+(label, title, blurb) isn't in the roadmap table, so it stays in PART_LABELS below, keyed by
+the table's "PDF Phase" column.
+"""
 import re, os, sys, hashlib, html
 import requests
 import markdown
 from weasyprint import HTML
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-# Chapters live at research/chapters/, one level up from research/pipeline/.
+# Chapters live at textbook/chapters/, one level up from textbook/pipeline/.
 CHAP_DIR = os.path.abspath(os.path.join(BASE, "..", "chapters"))
+# ROADMAP.md lives at the project root, two levels up from textbook/pipeline/.
+ROADMAP_PATH = os.path.abspath(os.path.join(BASE, "..", "..", "ROADMAP.md"))
 OUT_DIR = os.path.join(BASE, "out")
 # Diagrams live INSIDE the output dir so the "diagrams/x.svg" paths in
 # volume1.html resolve both in a browser and for WeasyPrint (base_url=OUT_DIR).
@@ -20,27 +29,78 @@ os.makedirs(DIAG_DIR, exist_ok=True)
 # plain SVG <text>, which both browsers and WeasyPrint render correctly.
 MERMAID_CONFIG = '%%{init: {"htmlLabels": false, "flowchart": {"htmlLabels": false}}}%%\n'
 
-# (file, chapter_number, anchor_id) — filenames match the slugs in ROADMAP.md.
-PART_I = [
-    ("ch01_networking.md", 1, "ch1"),
-    ("ch02_concurrency.md", 2, "ch2"),
-    ("ch03_estimation.md", 3, "ch3"),
-]
-PART_II = [
-    ("ch04_load_balancing.md", 4, "ch4"),
-    ("ch05_caching.md", 5, "ch5"),
-    ("ch06_apis_protocols.md", 6, "ch6"),
-    ("ch07_messaging.md", 7, "ch7"),
-    ("ch08_proxies_mesh.md", 8, "ch8"),
-    ("ch09_observability.md", 9, "ch9"),
-]
-
-PART_META = [
-    ("PART I", "Foundations", "The bedrock every later chapter assumes: how machines and networks actually behave under load.", PART_I),
-    ("PART II", "The Core Building Blocks of Scalable Systems", "The vocabulary of system design — the components that appear in nearly every architecture diagram, and what each one really costs.", PART_II),
-]
+# PDF Phase (ROADMAP.md column) -> (part label, part title, part blurb). Volume I currently
+# spans phases 01-02; a new phase needs a row here once ROADMAP.md starts using it for Volume I.
+PART_LABELS = {
+    "01": ("PART I", "Foundations", "The bedrock every later chapter assumes: how machines and networks actually behave under load."),
+    "02": ("PART II", "The Core Building Blocks of Scalable Systems", "The vocabulary of system design — the components that appear in nearly every architecture diagram, and what each one really costs."),
+}
 
 MERMAID_RE = re.compile(r"```mermaid\n(.*?)```\n?", re.DOTALL)
+VOLUME_HEADING_RE = re.compile(r"^##\s+Volume\s+I\b[^\n]*$", re.MULTILINE)
+TABLE_ROW_RE = re.compile(r"^\|(.+)\|\s*$", re.MULTILINE)
+
+
+def parse_volume1_chapters():
+    """Read ROADMAP.md's '## Volume I' table, return (fname, num, anchor) for `done` rows, in order."""
+    with open(ROADMAP_PATH, encoding="utf-8") as f:
+        text = f.read()
+
+    m = VOLUME_HEADING_RE.search(text)
+    if not m:
+        print("Could not find '## Volume I' heading in ROADMAP.md", file=sys.stderr)
+        sys.exit(1)
+
+    # Table is the first markdown table after the heading, up to the next blank-line-terminated
+    # break or the next '## ' heading.
+    rest = text[m.end():]
+    next_heading = re.search(r"\n##\s", rest)
+    section = rest[: next_heading.start()] if next_heading else rest
+
+    rows = [r.strip() for r in TABLE_ROW_RE.findall(section)]
+    if not rows:
+        print("No table rows found under '## Volume I' in ROADMAP.md", file=sys.stderr)
+        sys.exit(1)
+
+    header_cells = [c.strip() for c in rows[0].split("|")]
+    try:
+        idx_num = header_cells.index("#")
+        idx_status = header_cells.index("Status")
+        idx_phase = header_cells.index("PDF Phase")
+        idx_chapters = header_cells.index("textbook/chapters/")
+    except ValueError as e:
+        print(f"ROADMAP.md's Volume I table is missing an expected column: {e}", file=sys.stderr)
+        sys.exit(1)
+
+    entries = []  # (fname, num, anchor, phase)
+    for row in rows[2:]:  # skip header + separator row
+        cells = [c.strip() for c in row.split("|")]
+        if len(cells) <= max(idx_num, idx_status, idx_phase, idx_chapters):
+            continue
+        status = cells[idx_status].strip("` ")
+        if status != "done":
+            continue
+        num = int(cells[idx_num])
+        fname = cells[idx_chapters].strip("` ")
+        phase = cells[idx_phase].strip("` ")
+        entries.append((fname, num, f"ch{num}", phase))
+    return entries
+
+
+def build_part_meta():
+    entries = parse_volume1_chapters()
+    by_phase = {}
+    for fname, num, anchor, phase in entries:
+        by_phase.setdefault(phase, []).append((fname, num, anchor))
+
+    part_meta = []
+    for phase in sorted(by_phase):
+        if phase not in PART_LABELS:
+            print(f"  !! No PART_LABELS entry for PDF Phase {phase!r}; skipping its chapters.", file=sys.stderr)
+            continue
+        label, title, desc = PART_LABELS[phase]
+        part_meta.append((label, title, desc, by_phase[phase]))
+    return part_meta
 
 
 def render_mermaid(code: str, key: str) -> str:
@@ -169,26 +229,27 @@ def build_toc(part_meta, titles_by_anchor):
 def filter_existing(part_meta):
     """Keep only chapter entries whose file exists on disk; drop parts left empty.
 
-    Lets the book build incrementally: chapters not yet produced by the pipeline are
-    skipped instead of crashing the build on a missing file."""
+    Lets the book build incrementally: chapters ROADMAP.md marks `done` but whose file is
+    somehow missing are skipped (with a warning) instead of crashing the build — file-on-disk
+    stays ground truth, same rule ROADMAP.md itself states."""
     filtered = []
     for part_label, part_title, part_desc, entries in part_meta:
         present = [(f, n, a) for (f, n, a) in entries if os.path.exists(os.path.join(CHAP_DIR, f))]
         missing = [f for (f, n, a) in entries if not os.path.exists(os.path.join(CHAP_DIR, f))]
         for f in missing:
-            print(f"  -- skipping {f} (not on disk yet)")
+            print(f"  -- WARNING: ROADMAP.md marks {f} done but it's missing from {CHAP_DIR}; skipping.")
         if present:
             filtered.append((part_label, part_title, part_desc, present))
     return filtered
 
 
 def main():
-    part_meta = filter_existing(PART_META)
+    part_meta = filter_existing(build_part_meta())
     if not part_meta:
-        print(f"No chapter files found in {CHAP_DIR}; nothing to build.", file=sys.stderr)
+        print(f"No `done` Volume I chapters found in ROADMAP.md / {CHAP_DIR}; nothing to build.", file=sys.stderr)
         sys.exit(1)
     total = sum(len(entries) for *_, entries in part_meta)
-    print(f"Building {total} chapter(s) from {CHAP_DIR}")
+    print(f"Building {total} chapter(s) from {CHAP_DIR} (per ROADMAP.md)")
 
     chapter_map = {}
     for _, _, _, entries in part_meta:
