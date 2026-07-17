@@ -39,8 +39,12 @@ Notes). Flashcards deliberately breaks that pattern — `flashcard-writer` reads
 `textbook/chapters/chNN_<slug>.md` directly (plus `notes/chapters/chNN_<slug>.md` too, if that
 chapter's `Notes-Status` is also `done`), because its job is helping someone memorize what the
 book already teaches, in the book's own wording, not to re-derive the material independently. This
-also means Flashcards has a hard dependency Important Notes doesn't strictly need at the pipeline
-level: a chapter's own `Status` must be `done` before flashcards can start at all.
+also means Flashcards has a hard dependency Important Notes doesn't have at all: a chapter's own
+`Status` must be `done` before flashcards can start, whereas Important Notes only ever needs the
+shared research stage — `ROADMAP.md`'s `Notes-Status` gate does **not** wait on that chapter's own
+`Status`, by design. Important Notes specializes in speed, grasping, and interview-depth prep;
+the Main Textbook is the holistic, from-first-principles treatment; the two are meant to progress
+on genuinely separate clocks.
 
 ## Main Textbook pipeline, end to end
 
