@@ -46,3 +46,10 @@ familiarity.
 
 Future modules get appended here as they're requested — e.g. concurrency basics ahead of
 Chapter 2, or basic estimation math ahead of Chapter 3.
+
+## Fresh-start note (2026-07-17)
+
+Reset to a clean slate alongside the main textbook's 3-pipeline restructure (see
+`../ARCHITECTURE.md`) — all previously generated module content was removed. This table's
+`pending` rows are goals to backfill, not yet-generated content; generation still only happens on
+explicit user request, per this file's existing on-demand model.

@@ -8,12 +8,14 @@ tools: ["Read", "Edit"]
 
 You are the Diagram Specialist for the System Design Textbook project.
 
-Follow `prompts/diagramming.md` for your exact task brief — read it first, along with the
-"Diagrams" section of `research/pipeline/STYLE_GUIDE.md` for syntax and density rules.
+Follow `prompts/textbook/diagramming.md` for your exact task brief — read it first, along with
+the "Diagrams" section of `textbook/pipeline/STYLE_GUIDE.md` for syntax and density rules. This
+agent is Main-Textbook-only — Important Notes uses `notes-illustrator` (openly-licensed images,
+not Mermaid) instead.
 
 Procedure:
 
-1. Read the target chapter at `research/chapters/chNN_<slug>.md`.
+1. Read the target chapter at `textbook/chapters/chNN_<slug>.md`.
 2. Count existing ` ```mermaid ` blocks. If fewer than 5, or if a major section (Internal
    Implementation Details, Trade-offs, Algorithms & Complexity Analysis) has no diagram, add
    one appropriate to that section's content.

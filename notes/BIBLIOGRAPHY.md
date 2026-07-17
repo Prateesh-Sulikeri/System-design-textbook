@@ -1,0 +1,16 @@
+# Important Notes Bibliography
+
+This ledger consolidates all external sources cited in the Important Notes chapters.
+
+## Chapter 1: The Network Is Not Reliable
+
+- [RFC 793: Transmission Control Protocol](https://www.ietf.org/rfc/rfc793.txt) — used in Chapter 1 (networking)
+- [RFC 6298: Computing TCP's Retransmission Timer](https://www.rfc-editor.org/rfc/rfc6298.html) — used in Chapter 1 (networking)
+- [End-to-End Arguments in System Design (Saltzer, Reed, Clark 1984)](https://web.mit.edu/saltzer/www/publications/endtoend/endtoend.pdf) — used in Chapter 1 (networking)
+- [Making Retries Safe with Idempotent APIs (AWS Builders Library)](https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/) — used in Chapter 1 (networking)
+- [Idempotent Requests (Stripe API Documentation)](https://docs.stripe.com/api/idempotent_requests) — used in Chapter 1 (networking)
+- [Idempotency in REST APIs (PayPal Developer Documentation)](https://developer.paypal.com/api/rest/reference/idempotency/) — used in Chapter 1 (networking)
+- [A Brief Tour of FLP Impossibility (The Paper Trail)](https://www.the-paper-trail.org/post/2008-08-13-a-brief-tour-of-flp-impossibility/) — used in Chapter 1 (networking)
+- [AWS Kinesis Service Disruption (July 30, 2024)](https://aws.amazon.com/message/073024/) — used in Chapter 1 (networking)
+- [Cloudflare Global Outage (November 18, 2025)](https://blog.cloudflare.com/18-november-2025-outage/) — used in Chapter 1 (networking)
+- [Google Cloud VMware Engine Incident (July 14–15, 2026)](https://status.cloud.google.com/incidents/3BvH3LVGcupoYqV6F4Nw) — used in Chapter 1 (networking)

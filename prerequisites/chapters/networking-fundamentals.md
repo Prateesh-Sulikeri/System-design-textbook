@@ -1,55 +1,78 @@
 ## Prerequisite: Networking Fundamentals
 
-Before reading Chapter 1 ("The Network Is Not Reliable"), you should understand how computers talk to each other across networks. This refresher covers five concepts that Chapter 1 assumes you already know: how data is packaged and addressed, how multiple services coexist on a single machine, how connection reliability works, what client-server architecture means, and what a distributed system is. If these sound unfamiliar, spend 10 minutes here — it will make everything that follows clearer.
+Before we dive into system design, you need to understand one fundamental truth: **networks are chaotic**. Data gets lost, arrives out of order, gets duplicated, or corrupts silently. If you don't understand how networking protocols impose order on this chaos, you'll design systems that fail unpredictably under load.
 
-### Packets and IP Addresses
+This module gives you the intuition you need. We won't memorize port numbers or protocol headers—we'll build a mental model of how computers reliably send data across wires they don't control.
 
-When you click a button on a website, your request doesn't travel as one giant blob of data. Instead, it gets broken into small units called **packets** (also called datagrams). Each packet is self-contained: it has a structured header containing control information, and a payload containing the actual data you're sending. The header travels alongside the payload so routers along the way know where to send it.
+### Why This Matters
 
-Every machine on a network has a unique identifier: its **IP address**. In IPv4, the current standard, this is a 32-bit number written in dotted-decimal notation, like `192.168.1.1`. Think of an IP address as a street address: it tells the network where a specific machine lives. Routers use this address to forward your packet through intermediate stops until it reaches the destination machine. IPv4 addresses are 32 bits, which allows for approximately 4.3 billion unique addresses — a limitation that led to IPv6, but that's beyond this refresher's scope.
+Imagine you're building a system to transfer bank transaction records between data centers. A simple network—wires and routers—just moves electrical signals. The problem: those signals might arrive in reverse order, duplicate themselves, or vanish entirely. If your system naively assumes "the data I receive is correct and in order," you'll see transactions reversed, amounts doubled, or accounts credited from the wrong sources.
 
-A packet's header can be 20 to 60 bytes, and the entire packet can be at most 65,535 bytes. For large amounts of data, the sending application breaks it into many packets. The receiving end reassembles them into the original message.
+We can't build trustworthy systems by hoping networks work. We need protocols that enforce reliability, order, and error-checking. That's what TCP/IP gives us.
 
-### Ports and Sockets
+### Three Ingredients: Addresses, Ports, and Trust
 
-A single machine often runs multiple services simultaneously: a web server, an email service, a DNS resolver, all at once. How does a packet know which service it's meant for? That's where **ports** come in.
+To reliably deliver data, you need three things:
 
-A port is a 16-bit numeric identifier (ranging from 0 to 65,535) that allows multiple processes on a single host to communicate independently. Think of an IP address as a building's street address and a port as an apartment number within that building. The postman (the network) delivers to the building first (IP address), then knows which apartment (port) should receive the letter.
+**1. Addressing (IP Addresses)**
 
-Some ports are reserved for well-known services: port 80 is HTTP (unencrypted web traffic), port 443 is HTTPS (encrypted web traffic), and port 22 is SSH (secure shell access). When you visit a website, your browser knows to contact port 80 or 443 on the web server's IP address.
+Every computer on a network needs a globally unique address so routers know where to send it. [IPv4 uses 32-bit addresses](https://datatracker.ietf.org/doc/html/rfc793), and [IPv6 uses 128-bit addresses](https://datatracker.ietf.org/doc/html/rfc793). Think of this like a mailing address: it tells the network "which building" to deliver to.
 
-When you combine an IP address and a port, you get a **socket**. A socket uniquely identifies a communication endpoint — it tells the network exactly which program running on which machine should receive the data. Both the client (your browser) and the server (the web server) use sockets to know where to send and receive data.
+**2. Service Identification (Ports)**
 
-### TCP and the Three-Way Handshake
+Inside that computer, multiple applications might be listening for data. [Ports are numbered endpoints from 0 to 65,535](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/three-way-handshake-via-tcpip) that identify which application gets your message. [Well-known ports (0–1023) are reserved for standard services](https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/three-way-handshake-via-tcpip)—HTTP is 80, HTTPS is 443, DNS is 53. Think of this like an apartment number: the address gets you to the building, the port gets you to the right apartment.
 
-IP gets packets to the right machine, and ports get them to the right service. But IP alone doesn't guarantee reliability: packets can get lost, arrive out of order, or be corrupted in transit. This is where **TCP** (Transmission Control Protocol) comes in. TCP sits on top of IP and adds reliability.
+**3. Reliability (TCP)**
 
-TCP ensures that data arrives as a perfect, ordered stream of bytes. Before any actual data is sent, TCP uses a three-way handshake to establish the connection:
+Once you know *where* and *which service*, you need guarantees that data arrives complete, in order, and uncorrupted. [TCP (Transmission Control Protocol) is connection-oriented, meaning it establishes a stateful connection before any data flows.](https://datatracker.ietf.org/doc/html/rfc793) It uses sequence numbers to detect missing packets and acknowledgments to ensure nothing gets lost.
 
-1. The **client** sends a packet with a SYN (synchronize) flag and an initial sequence number.
-2. The **server** responds with a SYN-ACK packet, acknowledging the client's sequence number and sending its own initial sequence number.
-3. The **client** sends an ACK packet, confirming it received the server's sequence number.
+UDP exists too—it's faster because it skips these guarantees. But UDP loses packets silently. You use UDP for video streaming (where losing one frame is fine) and TCP for anything that needs correctness (file transfers, API calls, database queries).
 
-After these three messages, both sides have agreed on starting sequence numbers. This matters because sequence numbers prevent old, duplicate packets from causing confusion — if a stray old packet arrives later, both sides can recognize it as stale and discard it.
+### Establishing Trust: The Three-Way Handshake
 
-Once the connection is established, TCP handles retransmission if packets are lost (detected via acknowledgment timeouts) and reorders any packets that arrive out of sequence. From the application's perspective, TCP provides a reliable, ordered stream of bytes — like a guaranteed delivery service compared to dropping mail in a box and hoping it arrives.
+Before TCP sends data, both sides must agree on starting sequence numbers. This happens through the [three-way handshake](https://datatracker.ietf.org/doc/html/rfc793):
 
-### Client-Server Architecture
+1. **Client sends SYN:** "I want to talk. I'll start counting my packets from number X."
+2. **Server responds with SYN-ACK:** "Got it. I'm acknowledging your number. I'll start counting from Y."
+3. **Client sends ACK:** "Got your number. We're synchronized. Let's exchange data."
 
-The internet runs on a simple model: **client-server**. A client sends a request to a server, the server processes it using its resources, and the server sends back a response. This is a strict request-response cycle, and it applies everywhere — from your browser requesting a web page to your phone requesting the current weather.
+Why three messages instead of two? Because [if the server just replied with "yes," the client wouldn't know if that reply got through](https://datatracker.ietf.org/doc/html/rfc793). The server needs confirmation that the client received its message. This handshake ensures both endpoints have synchronized sequence numbers, so they can detect if packets are missing or out of order.
 
-APIs (Application Programming Interfaces) are formalized sets of rules for how clients should ask servers for information. When you call a REST API, you're participating in client-server architecture: your application sends a structured HTTP request (specifying what you want via a URL, HTTP verb, and optional body), and the API server responds with structured data (usually JSON).
+Once this exchange completes, real data flows. If a packet gets lost (the receiver expects sequence 50 but gets 52), the receiver knows 51 was dropped and requests retransmission.
 
-This model is simple and powerful. It scales easily: one server can handle thousands of clients because each request is independent. If one client sends a bad request or crashes, the server doesn't care — the other clients keep working.
+### Why Sequence Numbers Matter
 
-### Distributed Systems
+Without sequence numbers, a lost packet becomes invisible. Your application silently processes corrupt data. Imagine downloading source code with UDP:
 
-Modern websites rarely run on a single machine. Instead, they're built from multiple independent machines (called **nodes**) that communicate over the network. A **distributed system** is a group of these autonomous nodes working together as a single logical system to provide a service.
+- If packet 30 gets corrupted, your client just skips it and processes packet 31. Your code is incomplete and won't compile. Fast, but broken.
+- With TCP, the receiver notices the gap in sequence numbers, waits for packet 30 to be retransmitted, and only delivers the complete data to your application. Slower overhead (the handshake, acknowledgments), but correct.
 
-In a distributed system, different functions often run on different servers. Search might run on one set of machines, payments on another, order processing on a third. These machines coordinate by sending messages to each other using the very concepts we've covered: IP addresses to route to the right machine, ports to reach the right service, TCP to ensure reliable delivery, and client-server patterns for structured requests and responses.
+### Multiple Machines, One Goal: Distributed Systems
 
-Crucially, a distributed system continues working if individual nodes fail. If one server crashes, the others can detect it, stop sending requests to it, and pick up its work. This resilience is why distributed systems are so common — they're more reliable than single machines because they have no single point of failure. But this resilience comes at a cost: the system is now vulnerable to network problems (packets can be lost, delayed, or reordered between machines) and coordination challenges (how do you keep all the nodes in sync when one might be slow or unreachable?). This is exactly why Chapter 1 teaches that networks are unreliable and why system designers must plan for failure.
+A system becomes *distributed* when you move beyond a single machine. [A distributed system is a collection of independent components on different machines that communicate via message passing to achieve common goals.](https://www.confluent.io/learn/distributed-systems/)
 
-### Ready for Chapter 1
+Why go distributed? Single machines have limits:
+- **Throughput:** One machine can only handle so many requests.
+- **Fault tolerance:** If that machine fails, everything stops.
+- **Geography:** You can't serve users worldwide from one location.
 
-You now have the vocabulary to understand how computers send data to each other, why we need IP addresses and ports, how TCP creates reliable connections, and what client-server and distributed system mean. The rest is applying these foundations to real-world problems: designing systems that work when the network is slow, when nodes crash, when packets are lost, and when things go wrong in ways you didn't expect. Chapter 1 starts there.
+But distribution introduces challenges. What happens when the network between machines fails? Does the system think a machine crashed, or is it just unreachable? When machine A sends a message to machine B, how does it know if B received it? These questions have no perfect answers—you'll spend your career managing these trade-offs.
+
+### Clients and Servers: The Simplest Architecture
+
+The simplest distributed pattern is [client-server architecture: clients initiate requests to servers, which process and respond.](https://www.liquidweb.com/blog/client-server-architecture/) A client is a program that sends requests (your web browser). A server is a program that listens on a port, receives requests, processes them, and sends responses.
+
+This is everywhere: your browser (client) connects to a web server on 0.0.0.0:80, sends "GET /index.html", and receives an HTML page back. The server might internally connect to a database server, making the browser an indirect client of the database too.
+
+The pattern scales simply: add more servers behind a load balancer, and you can handle more clients. But it also has weak points: if the network between client and server drops, the client gets no response—was the request processed? Did it arrive? TCP will retry, but the semantics get messy. This is the unreliability that Chapter 1 warns you about.
+
+### What You've Learned
+
+You now understand:
+- **Addresses and ports** identify *where* data goes and *which service* receives it.
+- **TCP's three-way handshake** synchronizes both sides before data flows.
+- **Sequence numbers** let receivers detect missing or out-of-order packets.
+- **Distributed systems** sacrifice simplicity for scale and resilience.
+- **Client-server** is the foundational pattern, but network splits create ambiguity.
+
+These concepts are the bedrock of everything in system design. When we discuss topics like consistency, availability, and partition tolerance—or when we design retry logic, timeouts, and circuit breakers—we're building on this foundation. Networks are chaos. Protocols impose order. Distributed systems multiply the chaos. Design with that tension in mind.

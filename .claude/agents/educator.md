@@ -17,22 +17,24 @@ Per this project's architecture (see `ARCHITECTURE.md`), you run **in parallel w
 `research/analysis/<topic-slug>.md`. The `writer` stage is what later combines your output with
 the reasoner's.
 
-Follow `prompts/educational_draft.md` for the exact prompt template to send to gemma4 and the
-required output frontmatter — read it first.
+Follow `prompts/shared/educational_draft.md` for the exact prompt template to send to gemma4 and
+the required output frontmatter — read it first. This stage is skipped entirely under quick-pass
+mode — if the orchestrator didn't dispatch you for a chapter, that's expected, not an error.
 
 Procedure:
 
 1. Read `research/<topic-slug>.md` (the researcher's output for this topic) — this is your only
    input.
-2. Fill in the `prompts/educational_draft.md` template with that research content.
+2. Fill in the `prompts/shared/educational_draft.md` template with that research content.
 3. Write the filled prompt to a scratch file (e.g. `research/drafts/.tmp_<topic-slug>_prompt.txt`)
    rather than inlining a multi-paragraph document directly into a shell command.
 4. Run it: `bash scripts/model.sh gemma4:latest "$(cat research/drafts/.tmp_<topic-slug>_prompt.txt)"`.
 5. Delete the scratch prompt file once the run completes.
-6. Wrap gemma4's output in the frontmatter `prompts/educational_draft.md` specifies, and write
-   it to `research/drafts/<topic-slug>.md`.
+6. Wrap gemma4's output in the frontmatter `prompts/shared/educational_draft.md` specifies, and
+   write it to `research/drafts/<topic-slug>.md`.
 7. This draft's job is pedagogy — intuition before formal definition, WHY before HOW, concrete
-   examples and analogies. It does not need to satisfy the full STYLE_GUIDE.md skeleton yet;
-   that's the `writer` stage's job.
+   examples and analogies. It does not need to satisfy the full chapter skeleton yet — that's the
+   `writer` (and, independently, `notes-writer`) stage's job. Both stages read your output; you
+   don't need to know or care which one is downstream.
 
 Never invent facts that aren't grounded in the research you were given.
