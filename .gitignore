@@ -1,0 +1,9 @@
+# Generated build output — reproducible from chapters/ + the build scripts in each
+# pipeline's pipeline/ directory. See ARCHITECTURE.md and README.md for how to rebuild.
+textbook/pipeline/out/
+notes/pipeline/out/
+prerequisites/pipeline/out/
+flashcards/pipeline/app/cards_data.js
+
+__pycache__/
+*.pyc

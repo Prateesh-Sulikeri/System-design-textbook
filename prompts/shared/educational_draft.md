@@ -64,8 +64,9 @@ Write to: `research/drafts/<topic-slug>.md`
   wrapper.
 - If gemma4's response is empty or clearly truncated, retry the model call once before
   reporting failure upstream.
-- This draft does not need to follow the full 20-section STYLE_GUIDE.md skeleton — that
-  transformation happens in the next (`writer`) stage.
+- This draft does not need to follow the Main Textbook's chapter skeleton or Important Notes'
+  skeleton — that transformation happens in the next stage (`writer` or `notes-writer`,
+  whichever reads this file downstream; you don't need to know or care which one).
 
 ## Things to avoid
 

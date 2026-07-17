@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>System Design Textbook — Flashcards</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<h1>System Design Textbook — Flashcards</h1>
+
+<nav class="tabs">
+  <button data-view="study" class="active">Study</button>
+  <button data-view="dashboard">Dashboard</button>
+  <button data-view="add">Add Card</button>
+</nav>
+
+<section id="view-study" class="view active">
+  <div class="row spread">
+    <select id="deck-filter"></select>
+    <label class="row" style="width:auto;">
+      <input type="checkbox" id="browse-all" style="width:auto;margin:0 0.4rem 0 0;">
+      Browse all (ignore due dates)
+    </label>
+  </div>
+  <div id="study-meta"></div>
+  <div id="study-area"></div>
+</section>
+
+<section id="view-dashboard" class="view">
+  <div id="dashboard-area"></div>
+</section>
+
+<section id="view-add" class="view">
+  <label for="add-front">Front (question)</label>
+  <textarea id="add-front" placeholder="What does an idempotency key prevent?"></textarea>
+  <label for="add-back">Back (answer)</label>
+  <textarea id="add-back" placeholder="Duplicate side effects when a client retries a request."></textarea>
+  <label for="add-tag">Tag (optional)</label>
+  <input type="text" id="add-tag" placeholder="custom">
+  <button class="btn primary" id="add-save">Save Card</button>
+  <ul class="custom-list" id="custom-list"></ul>
+</section>
+
+<footer class="io">
+  <div class="row">
+    <button class="btn" id="export-btn">Export progress + custom cards</button>
+    <button class="btn" id="import-btn">Import backup</button>
+    <input type="file" id="import-file" accept="application/json" style="display:none;">
+  </div>
+</footer>
+
+<script src="cards_data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

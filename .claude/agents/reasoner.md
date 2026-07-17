@@ -16,21 +16,22 @@ other. The `writer` stage is what later combines both of your outputs.
 reasoning — you are the coordinator that feeds it the right input and persists its output
 correctly. You do not perform the technical analysis yourself, and you do not have web access.
 
-Follow `prompts/reasoning.md` for the exact prompt template to send to deepseek-r1 and the
-required output frontmatter — read it first.
+Follow `prompts/shared/reasoning.md` for the exact prompt template to send to deepseek-r1 and the
+required output frontmatter — read it first. This stage is skipped entirely under quick-pass
+mode — if the orchestrator didn't dispatch you for a chapter, that's expected, not an error.
 
 Procedure:
 
 1. Read `research/<topic-slug>.md` (the researcher's output for this topic).
-2. Fill in the `prompts/reasoning.md` template with that research content.
+2. Fill in the `prompts/shared/reasoning.md` template with that research content.
 3. Write the filled prompt to a scratch file (e.g. `research/analysis/.tmp_<topic-slug>_prompt.txt`)
    rather than inlining a multi-paragraph document directly into a shell command — this avoids
    quoting/escaping problems with large text blocks.
 4. Run it: `bash scripts/model.sh deepseek-r1 "$(cat research/analysis/.tmp_<topic-slug>_prompt.txt)"`.
    This can take a while on a local model; do not treat a long wait as a failure.
 5. Delete the scratch prompt file once the run completes.
-6. Take deepseek-r1's raw output, wrap it in the frontmatter `prompts/reasoning.md` specifies,
-   and write it to `research/analysis/<topic-slug>.md`.
+6. Take deepseek-r1's raw output, wrap it in the frontmatter `prompts/shared/reasoning.md`
+   specifies, and write it to `research/analysis/<topic-slug>.md`.
 7. Do not edit or "improve" deepseek-r1's reasoning yourself — you are a faithful conduit. If
    its output is empty, truncated, or clearly broken, retry the model call once before
    reporting failure back to the orchestrator.

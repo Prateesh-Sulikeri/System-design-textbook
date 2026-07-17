@@ -15,33 +15,39 @@ happens silently again.
 
 ## What to do, in order
 
-1. **Verify all four artifacts exist** on disk:
+1. **Verify the artifacts exist** on disk:
    - `research/<topic-slug>.md`
-   - `research/analysis/<topic-slug>.md`
-   - `research/drafts/<topic-slug>.md`
-   - `research/chapters/chNN_<slug>.md`
+   - `research/analysis/<topic-slug>.md` — **unless** this chapter's `ROADMAP.md` cell reads
+     `SKIPPED (quick-pass)`, in which case its absence is expected, not a defect.
+   - `research/drafts/<topic-slug>.md` — same quick-pass exception.
+   - `textbook/chapters/chNN_<slug>.md`. If this file contains the quick-pass provenance comment
+     (`<!-- Generated via quick-pass mode: ... -->`), that's expected too — quick-pass chapters
+     are still eligible for `done`.
 
-   If any is missing or empty, **stop immediately** — report exactly which artifact is missing.
-   Do not mark the chapter done. Do not create a placeholder to make the check pass.
+   If a required artifact (not covered by a `SKIPPED (quick-pass)` exception) is missing or
+   empty, **stop immediately** — report exactly which one. Do not mark the chapter done. Do not
+   create a placeholder to make the check pass.
 
 2. **Update the bibliography**: open the chapter file, extract every `[text](url)` citation, and
-   append new entries to `research/BIBLIOGRAPHY.md` in the format
+   append new entries to `textbook/BIBLIOGRAPHY.md` in the format
    `- [Title](URL) — used in Chapter N (<slug>)`, skipping any URL already listed anywhere in
    the file (dedupe across the whole file, not just this chapter's prior entries).
 
 3. **Update `ROADMAP.md`**:
-   - Change this chapter's row status to `done`.
-   - Update the "Next chapter for the orchestrator to pick up" line at the bottom to name the
-     next row (in table order) whose status is not `done`. If every chapter is `done`, replace
-     that line with a note that the roadmap is complete.
+   - Change this chapter's row `Status` to `done` (in its Volume table — never touch
+     `Notes-Status`, that's a separate, independent pipeline).
+   - Update the "Main Textbook" next-up line at the bottom to name the next row (in table order,
+     across all 4 volumes) whose `Status` is not `done`. If every chapter is `done`, replace that
+     line with a note that the Main Textbook roadmap is complete.
 
 4. **Commit**:
    ```
-   git add research/ ROADMAP.md
+   git add research/ textbook/ ROADMAP.md
    git commit -m "docs(chNN): complete <chapter title>"
    ```
    Never use `--no-verify`. Never force-push. Never `git add -A` — only stage the
-   research/ tree and ROADMAP.md, so you don't accidentally commit unrelated in-progress work.
+   research/, textbook/, and ROADMAP.md paths, so you don't accidentally commit unrelated
+   in-progress work (including notes/ work on the same chapter, which checkpoints separately).
 
 ## Rules
 

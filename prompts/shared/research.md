@@ -9,8 +9,10 @@ You are the Research Agent for the System Design Textbook project.
 ## Input you will be given
 
 - A topic name and slug (e.g. "Load Balancing", `load-balancing`).
-- The chapter number and title this topic belongs to, and its coverage brief from
-  `research/02_chapter_briefs.md` if one exists for it.
+- The chapter number and title this topic belongs to.
+- Whether this topic feeds the Main Textbook/Important Notes pipelines, or a Prerequisites
+  module — this determines whether the two extra subsections below apply (see their own gating
+  note).
 
 ## Output format
 
@@ -39,6 +41,10 @@ Followed by these exact section headings, in this order:
 
 # Interesting Implementation Details
 
+# Prerequisite Concepts Assumed
+
+# Modern Relevance / Current Usage (2024+)
+
 # Further Investigation
 
 # Sources
@@ -51,6 +57,16 @@ Followed by these exact section headings, in this order:
   below.
 - **Interesting Implementation Details**: anything you found about how real systems (Google,
   Netflix, Cloudflare, AWS, etc.) actually implement this, worth a deeper look later.
+- **Prerequisite Concepts Assumed** *(main-textbook/notes topics only — omit this heading
+  entirely when researching a Prerequisites module, which is meant to stay a self-contained
+  leaf with no prerequisites of its own)*: 2-4 sentences naming the specific background concepts
+  a reader must already understand before this topic makes sense. Name the concepts, don't
+  re-explain them — this feeds the chapter's own Prerequisites section and seeds
+  `prerequisites/ROADMAP.md` goals later.
+- **Modern Relevance / Current Usage (2024+)** *(same gating as above)*: 2-4 sentences on where
+  and how this shows up in production systems as of 2024-2026 — name real, verifiable current
+  products/companies/versions if you can, or state plainly the concept is foundational/timeless
+  if that's more honest than forcing a "trend" angle. Never invent a trend.
 - **Further Investigation**: open questions or leads you didn't have time to fully chase down —
   flag them honestly rather than guessing at an answer.
 - **Sources**: every URL you used, as a markdown link, one per line.
