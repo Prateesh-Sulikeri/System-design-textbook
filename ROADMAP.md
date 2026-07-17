@@ -169,7 +169,7 @@ itself depends on, so a chapter's `Status` must be `done` before its `Notes-Stat
 
 | # | Chapter | Notes-Status | notes/chapters/ |
 |---|---|---|---|
-| 1 | The Network Is Not Reliable | `pending` | ch01_networking.md |
+| 1 | The Network Is Not Reliable | `done` | ch01_networking.md |
 | 2 | Inside the Machine — Processes, Threads, and Concurrency | `pending` | ch02_concurrency.md |
 | 3 | The Discipline of Estimation | `pending` | ch03_estimation.md |
 | 4 | Load Balancing | `pending` | ch04_load_balancing.md |
