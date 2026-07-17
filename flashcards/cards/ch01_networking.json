@@ -1,0 +1,200 @@
+[
+  {
+    "id": "ch01-01",
+    "front": "What are the five network failure modes this chapter identifies?",
+    "back": "Packet loss, latency and jitter, network partition (split-brain), timeout ambiguity, and Byzantine failures.",
+    "tags": ["ch01", "failure-modes"]
+  },
+  {
+    "id": "ch01-02",
+    "front": "What four causes of packet loss does the chapter list?",
+    "back": "Buffer overflow on switches during traffic spikes, faulty hardware (damaged cables, failing NICs), misconfigured QoS rules, and software bugs in router firmware.",
+    "tags": ["ch01", "packet-loss"]
+  },
+  {
+    "id": "ch01-03",
+    "front": "How does TCP respond to packet loss?",
+    "back": "It retransmits lost packets using sequence numbers and acknowledgments — the sender waits for an ACK and resends if none arrives within the retransmission timeout (RTO).",
+    "tags": ["ch01", "tcp", "packet-loss"]
+  },
+  {
+    "id": "ch01-04",
+    "front": "What is the difference between latency and jitter?",
+    "back": "Latency is predictable variation in packet delay; jitter is unpredictable variation. Jitter breaks fixed timeout assumptions because it makes delay unpredictable.",
+    "tags": ["ch01", "jitter"]
+  },
+  {
+    "id": "ch01-05",
+    "front": "What is split-brain in a network partition?",
+    "back": "Both isolated partitions assume the other side crashed and each elects its own leader, so two leaders commit state changes independently and the system diverges into an inconsistent state.",
+    "tags": ["ch01", "partition", "split-brain"]
+  },
+  {
+    "id": "ch01-06",
+    "front": "After a client timeout with no response, what three outcomes can it not distinguish?",
+    "back": "The server crashed before processing (safe to retry), processed successfully but lost the response (should not retry), or is still processing (ambiguous).",
+    "tags": ["ch01", "timeouts"]
+  },
+  {
+    "id": "ch01-07",
+    "front": "Why can't a client distinguish a crashed server from a slow one using time alone?",
+    "back": "This is proven by the FLP Impossibility result: no protocol can deterministically distinguish a crashed node from a slow node in an asynchronous system.",
+    "tags": ["ch01", "flp", "timeouts"]
+  },
+  {
+    "id": "ch01-08",
+    "front": "What replica count does Byzantine fault tolerance require versus crash fault tolerance?",
+    "back": "3f+1 nodes to tolerate f Byzantine faults, versus 2f+1 nodes to tolerate f crash faults under majority-quorum consensus.",
+    "tags": ["ch01", "byzantine"]
+  },
+  {
+    "id": "ch01-09",
+    "front": "Which consensus protocols handle Byzantine failures, and which handle crash failures?",
+    "back": "PBFT and Tendermint handle Byzantine failures (rare, mostly payment or regulated systems); Raft and Paxos assume crash failures and are far more common.",
+    "tags": ["ch01", "byzantine", "real-world"]
+  },
+  {
+    "id": "ch01-10",
+    "front": "What does the end-to-end argument say about where reliability must live?",
+    "back": "If a layer (network, transport, application) cannot guarantee correctness, the application must — lower-layer help is a performance optimization, not a correctness guarantee.",
+    "tags": ["ch01", "end-to-end"]
+  },
+  {
+    "id": "ch01-11",
+    "front": "Who authored the end-to-end argument paper, and what year?",
+    "back": "Saltzer, Reed, and Clark, in \"End-to-End Arguments in System Design,\" 1984.",
+    "tags": ["ch01", "end-to-end", "history"]
+  },
+  {
+    "id": "ch01-12",
+    "front": "What does the FLP Impossibility result prove, and who authored it?",
+    "back": "Fischer, Lynch, and Paterson (1985) proved that in an asynchronous system where even one process can fail, no algorithm can guarantee both safety and liveness for consensus.",
+    "tags": ["ch01", "flp", "history"]
+  },
+  {
+    "id": "ch01-13",
+    "front": "At the network layer, what reliability does IP guarantee?",
+    "back": "None — IP provides best-effort delivery only; packets can be lost, reordered, or duplicated.",
+    "tags": ["ch01", "end-to-end", "tcp"]
+  },
+  {
+    "id": "ch01-14",
+    "front": "What can TCP guarantee, and what can it not guarantee?",
+    "back": "TCP guarantees in-order delivery and retransmits lost packets, eliminating duplicates, but it cannot guarantee a response reaches the client if the server crashes mid-stream — it is necessary but not sufficient.",
+    "tags": ["ch01", "tcp", "end-to-end"]
+  },
+  {
+    "id": "ch01-15",
+    "front": "What makes an operation idempotent?",
+    "back": "Executing it once produces the same result as executing it N times (e.g., GET or PUT), unlike a plain POST that creates a new resource each time.",
+    "tags": ["ch01", "idempotency"]
+  },
+  {
+    "id": "ch01-16",
+    "front": "How does an idempotency key make a non-idempotent operation safe to retry?",
+    "back": "The client sends a unique key (typically a UUID) with the request; the server stores it with the operation's result, and if the same key arrives again, it returns the cached result instead of re-executing the business logic.",
+    "tags": ["ch01", "idempotency"]
+  },
+  {
+    "id": "ch01-17",
+    "front": "Why must the idempotency dedup check and result storage be atomic?",
+    "back": "Because a crash between the dedup check and the storage step leaves the system vulnerable to executing the operation twice.",
+    "tags": ["ch01", "idempotency"]
+  },
+  {
+    "id": "ch01-18",
+    "front": "How long does Stripe retain idempotency key records?",
+    "back": "At least 24 hours, after which a retry with an old key becomes a new operation and loses idempotency.",
+    "tags": ["ch01", "idempotency", "real-world"]
+  },
+  {
+    "id": "ch01-19",
+    "front": "How must idempotency keys be propagated across a multi-service call chain?",
+    "back": "The original key must be included in every downstream request (end-to-end key propagation) so each service in the chain can deduplicate the same retry.",
+    "tags": ["ch01", "idempotency"]
+  },
+  {
+    "id": "ch01-20",
+    "front": "How is quorum defined for a cluster of N nodes?",
+    "back": "A quorum is a majority: N/2 + 1 nodes.",
+    "tags": ["ch01", "quorum"]
+  },
+  {
+    "id": "ch01-21",
+    "front": "Why can't two partitions of a cluster both hold a quorum simultaneously?",
+    "back": "Two quorums would each need at least N/2+1 nodes, summing to more than N, but the cluster only has N nodes total — a contradiction, so disjoint quorums cannot coexist.",
+    "tags": ["ch01", "quorum"]
+  },
+  {
+    "id": "ch01-22",
+    "front": "What is a fencing token, and what problem does it solve?",
+    "back": "A monotonically increasing number (also called a lease generation number or epoch) issued at each leader election; a leader includes it in critical operations, and other nodes reject operations carrying a stale token, preventing an isolated zombie leader from corrupting state.",
+    "tags": ["ch01", "fencing", "split-brain"]
+  },
+  {
+    "id": "ch01-23",
+    "front": "What does STONITH stand for, and when is it used?",
+    "back": "Shoot The Other Node In The Head — forcibly powering off a suspicious node via hardware power management, used in extremely high-availability systems to guarantee a stale leader cannot issue further commands.",
+    "tags": ["ch01", "fencing"]
+  },
+  {
+    "id": "ch01-24",
+    "front": "What is TCP's RFC 6298 formula for computing RTO?",
+    "back": "RTO = SRTT + max(G, K × RTTVAR), where SRTT is the smoothed round-trip time, RTTVAR tracks RTT variance, K = 4, and G is the clock granularity.",
+    "tags": ["ch01", "tcp"]
+  },
+  {
+    "id": "ch01-25",
+    "front": "What is TCP's initial RTO, and how does it change after a retransmission timeout?",
+    "back": "Initial RTO is 1 second; on each retransmission timeout, RTO doubles, capped at 60 seconds.",
+    "tags": ["ch01", "tcp"]
+  },
+  {
+    "id": "ch01-26",
+    "front": "What two techniques does exponential backoff with jitter combine, and why?",
+    "back": "Exponential backoff (retrying after increasing delays like 1s, 2s, 4s) plus random jitter (to desynchronize retries), preventing a thundering herd where many clients retry in unison and overload the recovering server.",
+    "tags": ["ch01", "backoff", "cascading-failure"]
+  },
+  {
+    "id": "ch01-27",
+    "front": "What does a circuit breaker do when a downstream service is overloaded?",
+    "back": "It stops sending requests to the overloaded service instead of retrying, trading latency (fail fast) for availability (letting the service recover).",
+    "tags": ["ch01", "circuit-breaker", "cascading-failure"]
+  },
+  {
+    "id": "ch01-28",
+    "front": "What is a bulkhead, and what does it prevent?",
+    "back": "An isolation of resources (e.g., separate connection pools) between services so that one service's failure doesn't starve or spread to others.",
+    "tags": ["ch01", "cascading-failure"]
+  },
+  {
+    "id": "ch01-29",
+    "front": "Why should timeouts be set from latency percentiles rather than averages?",
+    "back": "Average latency hides tail outliers; if p99 latency is far higher than average, a timeout set near the average fires on a meaningful fraction of healthy requests, creating false positives — set the timeout to p99.9 plus a buffer instead.",
+    "tags": ["ch01", "timeouts", "observability"]
+  },
+  {
+    "id": "ch01-30",
+    "front": "What data-center packet loss rate indicates failing network hardware?",
+    "back": "Data center packet loss should be under 0.01% under normal conditions; above 0.1% indicates failing network hardware.",
+    "tags": ["ch01", "packet-loss", "observability"]
+  },
+  {
+    "id": "ch01-31",
+    "front": "How should an idempotency key be protected against replay by a different user?",
+    "back": "Bind the idempotency key to authentication credentials (user ID or API key) so the server rejects a replay of someone else's key from a different source.",
+    "tags": ["ch01", "idempotency", "security"]
+  },
+  {
+    "id": "ch01-32",
+    "front": "What was the root cause of the AWS Kinesis outage on July 30, 2024?",
+    "back": "A cell management bug marked healthy hosts as unhealthy when clusters had over 10,000 low-throughput shards, triggering shard redistribution that overloaded connection provisioning and cascaded into a 7-hour outage.",
+    "tags": ["ch01", "real-world", "cascading-failure"]
+  },
+  {
+    "id": "ch01-33",
+    "front": "What triggered the Cloudflare global outage on November 18, 2025?",
+    "back": "A database permissions change caused duplicate feature rows in a config file, pushing it past a hard 200-feature limit and triggering a panic in the Rust-based proxy (FL2) on every edge worker running Bot Management.",
+    "tags": ["ch01", "real-world", "cascading-failure"]
+  }
+]

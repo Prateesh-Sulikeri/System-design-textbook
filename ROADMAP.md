@@ -9,22 +9,23 @@ last_updated: 2026-07-17
 
 This is the single source of truth the **orchestrator** agent reads to decide what to work on
 next. It maps the six phases of `System_Design_Roadmap_0_to_100.pdf` onto four textbook
-volumes, breaks each phase into individual chapters, and tracks two **independent** pipelines per
-chapter: the Main Textbook (`Status`, in the four volume tables below) and Important Notes
-(`Notes-Status`, in its own table further down). A chapter can be `done` while its notes are still
-`pending` — Important Notes runs on its own schedule, not bundled into chapter completion. See
-`ARCHITECTURE.md` for how the two pipelines share their upstream research. Prerequisites is
-tracked separately in `prerequisites/ROADMAP.md` — different topics, on-demand trigger, not part
-of this file.
+volumes, breaks each phase into individual chapters, and tracks three **independent** pipelines
+per chapter: the Main Textbook (`Status`, in the four volume tables below), Important Notes
+(`Notes-Status`, in its own table further down), and Flashcards (`Flashcards-Status`, in its own
+table further down still). A chapter can be `done` while its notes and/or flashcards are still
+`pending` — Important Notes and Flashcards each run on their own schedule, not bundled into
+chapter completion. See `ARCHITECTURE.md` for how the pipelines share their upstream research.
+Prerequisites is tracked separately in `prerequisites/ROADMAP.md` — different topics, on-demand
+trigger, not part of this file.
 
 ## How the orchestrator uses this file
 
 **By default** (an unqualified "continue the textbook" / "run the orchestrator" instruction), the
-orchestrator only ever advances the **Main Textbook** — it does not touch Important Notes
-automatically, even for chapters that are already eligible. Important Notes runs on its own
-explicit schedule, the same way Prerequisites modules only generate on explicit request (see
-`prerequisites/ROADMAP.md`) — the user asks for notes work by name ("generate the Important Notes
-for chapter 1," "do the next eligible chapter's notes") when they want it.
+orchestrator only ever advances the **Main Textbook** — it does not touch Important Notes or
+Flashcards automatically, even for chapters that are already eligible. Both companions run on
+their own explicit schedule, the same way Prerequisites modules only generate on explicit request
+(see `prerequisites/ROADMAP.md`) — the user asks for notes or flashcards work by name ("generate
+the Important Notes for chapter 1," "make flashcards for chapter 1") when they want it.
 
 **Main Textbook (default path):**
 1. Scan the four volume tables below **top to bottom, Volume I → II → III → IV**.
@@ -42,14 +43,26 @@ for chapter 1," "do the next eligible chapter's notes") when they want it.
    rather than starting the Main Textbook pipeline instead.
 2. Process **exactly one chapter's Important Notes pipeline** per invocation, then stop.
 
+**Flashcards (only when explicitly requested):**
+1. If the user named a specific chapter, use that row. Otherwise scan the Flashcards Status table
+   top to bottom for the **first row where `Flashcards-Status` is not `done` AND that chapter's
+   own `Status` is `done`** — flashcards need the finished chapter to exist first (and optionally
+   its Important Notes entry, if that's also done). If the named or first-eligible chapter's
+   `Status` isn't `done` yet, its flashcards aren't eligible; say so rather than starting the Main
+   Textbook pipeline instead.
+2. Process **exactly one chapter's Flashcards pipeline** per invocation, then stop.
+
 **Either way:**
-- Only the **checkpoint** agent may change a `Status` or `Notes-Status` value — `Status` only
-  after verifying the chapter's four artifacts exist, `Notes-Status` only after verifying the
-  notes artifact exists (see `.claude/agents/checkpoint.md`, `prompts/textbook/checkpoint.md`,
-  `prompts/notes/checkpoint.md`). Each gate only ever flips its own column.
-- Never mark a chapter `done` without a corresponding file at `textbook/chapters/`, and never
-  mark `Notes-Status` `done` without a corresponding file at `notes/chapters/`. If this file says
-  `done` but the file is missing, trust the file — fix the table, don't skip ahead.
+- Only the **checkpoint** agent may change a `Status`, `Notes-Status`, or `Flashcards-Status`
+  value — `Status` only after verifying the chapter's four artifacts exist, `Notes-Status` only
+  after verifying the notes artifact exists, `Flashcards-Status` only after verifying the card
+  deck exists and parses (see `.claude/agents/checkpoint.md`, `prompts/textbook/checkpoint.md`,
+  `prompts/notes/checkpoint.md`, `prompts/flashcards/checkpoint.md`). Each gate only ever flips
+  its own column.
+- Never mark a chapter `done` without a corresponding file at `textbook/chapters/`, never mark
+  `Notes-Status` `done` without a corresponding file at `notes/chapters/`, and never mark
+  `Flashcards-Status` `done` without a corresponding file at `flashcards/cards/`. If this file
+  says `done` but the file is missing, trust the file — fix the table, don't skip ahead.
 
 ## Status legend
 
@@ -200,6 +213,48 @@ itself depends on, so a chapter's `Status` must be `done` before its `Notes-Stat
 
 ---
 
+## Flashcards Status
+
+Tracks the Flashcards artifact independently of each chapter's own `Status` and `Notes-Status`
+above. Unlike Important Notes, Flashcards is deliberately **derivative**: `flashcard-writer` reads
+the finished `textbook/chapters/` file (and the `notes/chapters/` entry too, if that chapter's
+`Notes-Status` is also `done`) and restates its facts as atomic recall cards — a chapter's own
+`Status` must be `done` before its `Flashcards-Status` can start, same dependency Important Notes
+has.
+
+| # | Chapter | Flashcards-Status | flashcards/cards/ |
+|---|---|---|---|
+| 1 | The Network Is Not Reliable | `done` | ch01_networking.json |
+| 2 | Inside the Machine — Processes, Threads, and Concurrency | `pending` | ch02_concurrency.json |
+| 3 | The Discipline of Estimation | `pending` | ch03_estimation.json |
+| 4 | Load Balancing | `pending` | ch04_load_balancing.json |
+| 5 | Caching | `pending` | ch05_caching.json |
+| 6 | APIs and Protocols | `pending` | ch06_apis_protocols.json |
+| 7 | Asynchronous Messaging and Queues | `pending` | ch07_messaging.json |
+| 8 | Proxies, Gateways, and Service Mesh | `pending` | ch08_proxies_mesh.json |
+| 9 | Observability — Metrics, Logs, and Traces | `pending` | ch09_observability.json |
+| 10 | Relational Databases at Scale | `pending` | ch10_relational_at_scale.json |
+| 11 | Sharding and Horizontal Scaling | `pending` | ch11_sharding_scaling.json |
+| 12 | NoSQL and Polyglot Persistence | `pending` | ch12_nosql_polyglot.json |
+| 13 | Consistency Models — CAP, PACELC, and the Real Trade-off | `pending` | ch13_consistency_models.json |
+| 14 | Transactions at Scale — ACID, Sagas, and Why 2PC Loses | `pending` | ch14_transactions_at_scale.json |
+| 15 | Search, Analytics, and Change Data Capture | `pending` | ch15_search_analytics_cdc.json |
+| 16 | Partial Failure — Partitions and Cascading Failures | `pending` | ch16_partial_failure.json |
+| 17 | Resilience Patterns — Circuit Breakers, Retries, Bulkheads | `pending` | ch17_resilience_patterns.json |
+| 18 | Consensus and Coordination — Paxos, Raft, Quorums | `pending` | ch18_consensus_coordination.json |
+| 19 | Time, Order, and Idempotency | `pending` | ch19_time_order_idempotency.json |
+| 20 | Scaling Patterns — Statelessness, Autoscaling, Multi-Region | `pending` | ch20_scaling_patterns.json |
+| 21 | The Mathematics of Reliability — Nines, Error Budgets, Queueing | `pending` | ch21_reliability_math.json |
+| 22 | The System Design Process — A Repeatable Framework | `pending` | ch22_design_process.json |
+| 23 | Case Studies, Tier 1 — URL Shortener, Rate Limiter, Pastebin | `pending` | ch23_tier1_case_studies.json |
+| 24 | Case Studies, Tier 2 — News Feed, Chat, Notifications, Crawler | `pending` | ch24_tier2_case_studies.json |
+| 25 | Case Studies, Tier 3 — Ride-Sharing Dispatch, Video Streaming, Job Scheduler, Ticket Booking | `pending` | ch25_tier3_case_studies.json |
+| 26 | Case Studies, Tier 4 — Distributed KV Store, Payments, Multi-Region Social, Ad Click Aggregation | `pending` | ch26_tier4_case_studies.json |
+| 27 | Communicating Design — The System Design Interview | `pending` | ch27_interview_communication.json |
+| 28 | Design Docs, Reviews, and Operating at the Next Level | `pending` | ch28_design_docs_career.json |
+
+---
+
 ## Chapter count summary
 
 - Volume I: 9 chapters (1 done, 8 pending)
@@ -208,8 +263,10 @@ itself depends on, so a chapter's `Status` must be `done` before its `Notes-Stat
 - Volume IV: 7 chapters (0 done)
 - **Total: 28 chapters, 1 done, 27 pending**
 - Important Notes: 0 of 28 done, 1 eligible now (Chapter 1 has reached `Status: done`)
+- Flashcards: 0 of 28 done, 1 eligible now (Chapter 1 has reached `Status: done`)
 
 ## Next chapter for the orchestrator to pick up
 
 **Main Textbook: Chapter 2 — Inside the Machine — Processes, Threads, and Concurrency** (first non-`done` row).
 **Important Notes: Chapter 1 — The Network Is Not Reliable** (first row where `Status: done` and `Notes-Status` is not `done`).
+**Flashcards: Chapter 1 — The Network Is Not Reliable** (first row where `Status: done` and `Flashcards-Status` is not `done`).
