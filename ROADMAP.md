@@ -36,11 +36,13 @@ the Important Notes for chapter 1," "make flashcards for chapter 1") when they w
 
 **Important Notes (only when explicitly requested):**
 1. If the user named a specific chapter, use that row. Otherwise scan the Important Notes Status
-   table top to bottom for the **first row where `Notes-Status` is not `done` AND that chapter's
-   own `Status` (in its volume table above) is `done`** — notes need the chapter's shared
-   research/analysis/drafts to exist first, the same upstream dependency `writer` has. If the
-   named or first-eligible chapter's `Status` isn't `done` yet, its notes aren't eligible; say so
-   rather than starting the Main Textbook pipeline instead.
+   table top to bottom for the **first row where `Notes-Status` is not `done`**. Important Notes
+   depends only on that chapter's shared `research/`, `research/analysis/`, and `research/drafts/`
+   artifacts — the same upstream stage `writer` depends on — **not** on the chapter's own `Status`
+   being `done`; `notes-writer` never reads `textbook/chapters/`, which is what keeps it a genuinely
+   standalone artifact rather than a chapter summary. If the shared research/analysis/drafts don't
+   exist yet for the named or first-eligible chapter, generate them first (researcher → reasoner +
+   educator, in parallel) as part of this same invocation, then continue into notes-writer.
 2. Process **exactly one chapter's Important Notes pipeline** per invocation, then stop.
 
 **Flashcards (only when explicitly requested):**
@@ -175,15 +177,17 @@ ambiguity/pushback); career application (design docs, reviews, proposing improve
 
 ## Important Notes Status
 
-Tracks the Important Notes artifact independently of each chapter's own `Status` above — a
-chapter can be `done` above while its notes are `pending`/`in-progress` here, but not the
-reverse: notes consume the same `research/`/`research/analysis/`/`research/drafts/` the chapter
-itself depends on, so a chapter's `Status` must be `done` before its `Notes-Status` can start.
+Tracks the Important Notes artifact fully independently of each chapter's own `Status` above —
+`Notes-Status` can advance to `done` before, after, or without ever needing that chapter's own
+`Status` to be `done`. The only real dependency is the shared `research/`/`research/analysis/`/
+`research/drafts/` stage (researcher → reasoner + educator), which `notes-writer` reads directly;
+it never reads `textbook/chapters/`. If that shared research doesn't exist yet for a chapter,
+generate it first as part of the same Important Notes invocation.
 
 | # | Chapter | Notes-Status | notes/chapters/ |
 |---|---|---|---|
 | 1 | The Network Is Not Reliable | `done` | ch01_networking.md |
-| 2 | Inside the Machine — Processes, Threads, and Concurrency | `pending` | ch02_concurrency.md |
+| 2 | Inside the Machine — Processes, Threads, and Concurrency | `done` | ch02_concurrency.md |
 | 3 | The Discipline of Estimation | `pending` | ch03_estimation.md |
 | 4 | Load Balancing | `pending` | ch04_load_balancing.md |
 | 5 | Caching | `pending` | ch05_caching.md |
@@ -262,11 +266,11 @@ has.
 - Volume III: 6 chapters (0 done)
 - Volume IV: 7 chapters (0 done)
 - **Total: 28 chapters, 1 done, 27 pending**
-- Important Notes: 0 of 28 done, 1 eligible now (Chapter 1 has reached `Status: done`)
-- Flashcards: 0 of 28 done, 1 eligible now (Chapter 1 has reached `Status: done`)
+- Important Notes: 2 of 28 done
+- Flashcards: 1 of 28 done, 1 more eligible now (Chapter 2 can begin once Main Textbook chapter reaches `Status: done`)
 
 ## Next chapter for the orchestrator to pick up
 
 **Main Textbook: Chapter 2 — Inside the Machine — Processes, Threads, and Concurrency** (first non-`done` row).
-**Important Notes: Chapter 1 — The Network Is Not Reliable** (first row where `Status: done` and `Notes-Status` is not `done`).
+**Important Notes: Chapter 3 — The Discipline of Estimation** (first row where `Notes-Status` is not `done`).
 **Flashcards: Chapter 1 — The Network Is Not Reliable** (first row where `Status: done` and `Flashcards-Status` is not `done`).

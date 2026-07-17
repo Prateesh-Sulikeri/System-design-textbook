@@ -14,3 +14,8 @@ This ledger consolidates all external sources cited in the Important Notes chapt
 - [AWS Kinesis Service Disruption (July 30, 2024)](https://aws.amazon.com/message/073024/) — used in Chapter 1 (networking)
 - [Cloudflare Global Outage (November 18, 2025)](https://blog.cloudflare.com/18-november-2025-outage/) — used in Chapter 1 (networking)
 - [Google Cloud VMware Engine Incident (July 14–15, 2026)](https://status.cloud.google.com/incidents/3BvH3LVGcupoYqV6F4Nw) — used in Chapter 1 (networking)
+
+## Chapter 2: Inside the Machine — Processes, Threads, and Concurrency
+
+- [PEP 703: Free-threaded CPython](https://peps.python.org/pep-0703/) — used in Chapter 2 (concurrency)
+- [The Problem With Event Loops (Cloudflare)](https://blog.cloudflare.com/the-problem-with-event-loops/) — used in Chapter 2 (concurrency)
