@@ -25,3 +25,10 @@ This ledger consolidates all external sources cited in the Important Notes chapt
 - [Latency Numbers Every Programmer Should Know](https://gist.github.com/jboner/2841832) — used in Chapter 3 (estimation)
 - [Google Cloud Spanner: Performance Documentation](https://docs.cloud.google.com/spanner/docs/performance) — used in Chapter 3 (estimation)
 - [ByteByteGo: Capacity Planning](https://blog.bytebytego.com/p/capacity-planning) — used in Chapter 3 (estimation)
+
+## Chapter 4: Load Balancing
+
+- [Layer 4 vs Layer 7 Load Balancing](https://www.haproxy.com/blog/layer-4-vs-layer-7-load-balancing) — used in Chapter 4 (load-balancing)
+- [Network Load Balancer Health Checks](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html) — used in Chapter 4 (load-balancing)
+- [NGINX Upstream Module Documentation](http://nginx.org/en/docs/http/ngx_http_upstream_module.html) — used in Chapter 4 (load-balancing)
+- [Elastic Load Balancer Sticky Sessions](https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-sticky-sessions.html) — used in Chapter 4 (load-balancing)
