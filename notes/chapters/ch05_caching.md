@@ -8,7 +8,7 @@ Caching is the art of storing frequently accessed data in a fast, intermediate l
 
 ### 1. Core Concepts
 
-**What caching actually does:** A cache intercepts requests before they hit the expensive origin (a database, an API, or persistent storage) and serves a pre-computed or recently-seen response instead. If the cache *hits* (the data is there), you avoid latency and load. If it *misses*, you fetch from origin and, ideally, store the result for next time. The math is simple: if 80% of requests hit a cache 10× faster than the database, your system feels 5× faster on average.
+**What caching actually does:** A cache intercepts requests before they hit the expensive origin (a database, an API, or persistent storage) and serves a pre-computed or recently-seen response instead. If the cache *hits* (the data is there), you avoid latency and load. If it *misses*, you fetch from origin and, ideally, store the result for next time. The math is simple: if 80% of requests hit a cache 10× faster than the database, your average latency drops to about 0.28× the no-cache baseline — roughly 3.5× faster overall.
 
 **Why consistency matters:** Unlike compute, which is stateless and reproducible, cached data *can be wrong*. Data in the cache may differ from data in the origin (the source of truth). This inconsistency can range from harmless (showing yesterday's leaderboard) to catastrophic (returning wrong inventory counts). Cache design is really about choosing an acceptable consistency model and sticking to it.
 
@@ -16,7 +16,7 @@ Caching is the art of storing frequently accessed data in a fast, intermediate l
 
 **Read-through pattern:** The cache system itself owns the fetch logic. On miss, the cache automatically fetches from database, stores the result, and returns it—transparent to the application. This simplifies application code but tightly couples the cache to the origin schema. Most managed caches (Redis, Memcached with wrapper libraries) support read-through via client libraries, not natively.
 
-**Write-through pattern:** Every write updates both cache and database synchronously before returning to client. Strong consistency (every read sees the latest write), but high latency: roughly [database latency] + [cache latency] = ~6ms combined. Used for critical paths (payments, inventory counts) where correctness outweighs speed. Risk: if cache fails, writes fail.
+**Write-through pattern:** Every write updates both cache and database synchronously before returning to client. Strong consistency (every read sees the latest write), but high latency: roughly database write latency (5ms) plus cache write latency (1ms) = ~6ms combined. Used for critical paths (payments, inventory counts) where correctness outweighs speed. Risk: if cache fails, writes fail.
 
 **Write-behind (write-back) pattern:** Write to cache immediately, return to client, then queue the database write for asynchronous processing (seconds or minutes later). Extremely low latency (<0.5ms), but risks data loss if the cache node crashes before the database write completes. Rarely used at scale without strict durability guarantees (e.g., Kafka-backed write queues).
 
@@ -43,7 +43,7 @@ Caching is the art of storing frequently accessed data in a fast, intermediate l
 
 Your system serves 10,000 RPS. Without caching, the database can only handle 500 RPS for reads, so caching is non-negotiable. You decide to cache product listings (read-heavy, infrequently updated) and user profiles (read-heavy, updated on user actions).
 
-**Product listings (e.g., category pages):** A category's product list rarely changes (maybe once per day). You use cache-aside with a TTL: on read, check cache; if miss, fetch from database and cache for 24 hours. To prevent stampedes when the TTL expires at midnight, you randomize TTL by ±2 hours (jitter). Result: cache hits 95%+ of the time, database sees only ~500 RPS (new products, cold start). At peak load (20,000 RPS), the cache serves 19,000 RPS, and you scale the database horizontally only for the 500 legitimate misses.
+**Product listings (e.g., category pages):** A category's product list rarely changes (maybe once per day). You use cache-aside with a TTL: on read, check cache; if miss, fetch from database and cache for 24 hours. To prevent stampedes when the TTL expires at midnight, you randomize TTL by ±2 hours (jitter). Result: cache hits 95%+ of the time, database sees only ~500 RPS (new products, cold start). At peak load (20,000 RPS), the cache serves 19,000 RPS, and you scale the database horizontally only for the 1,000 legitimate misses.
 
 **User profiles (e.g., account settings, preferences):** Profiles are updated frequently (users change settings) but read more often. You use cache-aside with a shorter TTL (15 minutes). When a user updates their profile, you invalidate their cache entry immediately (delete-on-write), so the next read fetches fresh data. This trades a small number of cache invalidations for strong consistency on critical user data. Misses spike after updates, but the 95% of reads that don't follow writes still hit the cache.
 
@@ -93,7 +93,7 @@ Your system serves 10,000 RPS. Without caching, the database can only handle 500
 
 **Mistake 5: Sizing the cache incorrectly.** You allocate 4GB for your Redis cache thinking it's "enough." Weeks later, data set grows; evictions spike; hit ratio plummets from 95% to 60%; database load quadruples. You've tuned LRU and TTL perfectly, but the bottleneck is memory. Fix: Monitor cache size and hit ratio in production. Aim for ≥80% hit ratio. When it drops below 80%, increase cache size or drop less-critical data.
 
-**Mistake 6: Assuming a single cache tier will scale.** You run a single Redis instance with 50GB of data, handling 100,000 RPS. Redis is single-threaded (though Redis 7+ has I/O threading), so it maxes out around 50,000-100,000 RPS on modern hardware. Beyond that, your cache becomes the bottleneck, not the database. Fix: Use Redis Cluster (automatic sharding across nodes, consistent hash ring) or scale horizontally across multiple cache instances. Understand that cache sharding requires consistent hashing; otherwise, cache misses spike when you add nodes.
+**Mistake 6: Assuming a single cache tier will scale.** You run a single Redis instance with 50GB of data, handling 100,000 RPS. Redis is single-threaded (though Redis 6+ supports optional multi-threaded I/O via the `io-threads` setting), so it maxes out around 50,000-100,000 RPS on modern hardware. Beyond that, your cache becomes the bottleneck, not the database. Fix: Use Redis Cluster (automatic sharding across nodes, consistent hash ring) or scale horizontally across multiple cache instances. Understand that cache sharding requires consistent hashing; otherwise, cache misses spike when you add nodes.
 
 ### 5. Must-Know Interview Points
 
@@ -101,10 +101,11 @@ Your system serves 10,000 RPS. Without caching, the database can only handle 500
 - **Cache-aside is the most common pattern** because it's simple and decouples cache from business logic; the application checks cache, handles misses, and writes results.
 - **LRU is the default for most use cases**; LFU is better for stable, skewed access patterns (e.g., e-commerce bestsellers).
 - **Cache stampede (thundering herd) kills systems at scale**; mitigate with request coalescing, TTL jitter, or stale-while-revalidate.
-- **Write-through guarantees strong consistency but costs 3-5× more latency** (~6ms vs. ~1ms); only use for critical paths.
+- **Write-through guarantees strong consistency but costs 3-6× more latency** (~6ms vs. ~1-2ms); only use for critical paths.
 - **Write-behind achieves sub-millisecond latency but risks data loss**; use only with durable queues (Kafka, RabbitMQ).
-- **Redis dominates production caching** with 82% market share; supports multiple data structures (strings, hashes, lists, sets, sorted sets), persistence (RDB snapshots, AOF), replication, and clustering.
-- **Memcached is simpler than Redis** (key-value strings only, max 1MB value size, no persistence) but scales to extreme throughput; Meta processes 5 billion Memcached requests/second.
+<!-- PROOFREADER FLAG: "82% market share" and "Meta processes 5 billion Memcached requests/second" are both specific, uncited statistics. I could not find a verifiable source for either figure this session (attempted Redis official blog/docs and the Facebook/Meta engineering blog and the original "Scaling Memcache at Facebook" NSDI 2013 paper; none confirm these exact numbers, and several candidate URLs 404'd). Per house style, every specific factual claim needs a verified source — replace with a cited figure or soften to an unquantified, defensible claim (e.g., "Redis is the most widely deployed in-memory cache" / "Memcached is used at billions-of-requests-per-day scale at companies like Meta"). -->
+- **Redis dominates production caching**; supports multiple data structures (strings, hashes, lists, sets, sorted sets), persistence (RDB snapshots, AOF), replication, and clustering.
+- **Memcached is simpler than Redis** (key-value strings only, max 1MB value size, no persistence) but scales to extreme throughput at companies running it at massive scale (e.g., Meta).
 - **CDN caching differs from application caching**: `max-age` controls browser cache; `s-maxage` controls CDN cache separately; think in layers (browser, CDN, origin).
 - **Consistency ≠ correctness**: eventual consistency is acceptable for feeds and recommendations but not for payments or inventory counts.
 
