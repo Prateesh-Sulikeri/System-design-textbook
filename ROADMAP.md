@@ -102,7 +102,7 @@ Maps to PDF Phase 01 (Foundations) and Phase 02 (Core Building Blocks). Target: 
 | 2 | Inside the Machine — Processes, Threads, and Concurrency | 01 | `pending` | concurrency.md | concurrency.md | concurrency.md | ch02_concurrency.md |
 | 3 | The Discipline of Estimation | 01 | `pending` | estimation.md | SKIPPED (quick-pass) | SKIPPED (quick-pass) | ch03_estimation.md |
 | 4 | Load Balancing | 02 | `pending` | load-balancing.md | SKIPPED (quick-pass) | SKIPPED (quick-pass) | ch04_load_balancing.md |
-| 5 | Caching | 02 | `pending` | caching.md | caching.md | caching.md | ch05_caching.md |
+| 5 | Caching | 02 | `pending` | caching.md | SKIPPED (quick-pass) | SKIPPED (quick-pass) | ch05_caching.md |
 | 6 | APIs and Protocols | 02 | `pending` | apis-protocols.md | apis-protocols.md | apis-protocols.md | ch06_apis_protocols.md |
 | 7 | Asynchronous Messaging and Queues | 02 | `pending` | messaging.md | messaging.md | messaging.md | ch07_messaging.md |
 | 8 | Proxies, Gateways, and Service Mesh | 02 | `pending` | proxies-mesh.md | proxies-mesh.md | proxies-mesh.md | ch08_proxies_mesh.md |
