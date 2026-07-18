@@ -32,3 +32,9 @@ This ledger consolidates all external sources cited in the Important Notes chapt
 - [Network Load Balancer Health Checks](https://docs.aws.amazon.com/elasticloadbalancing/latest/network/target-group-health-checks.html) — used in Chapter 4 (load-balancing)
 - [NGINX Upstream Module Documentation](http://nginx.org/en/docs/http/ngx_http_upstream_module.html) — used in Chapter 4 (load-balancing)
 - [Elastic Load Balancer Sticky Sessions](https://docs.aws.amazon.com/elasticloadbalancing/latest/classic/elb-sticky-sessions.html) — used in Chapter 4 (load-balancing)
+
+## Chapter 5: Caching
+
+- [RFC 9111](https://httpwg.org/specs/rfc9111.html) — used in Chapter 5 (caching)
+- [Redis LFU uses probabilistic counters](https://redis.io/blog/lfu-vs-lru-how-to-choose-the-right-cache-eviction-policy/) — used in Chapter 5 (caching)
+- [Stale-while-revalidate](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Cache-Control) — used in Chapter 5 (caching)

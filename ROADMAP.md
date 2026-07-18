@@ -190,7 +190,7 @@ generate it first as part of the same Important Notes invocation.
 | 2 | Inside the Machine — Processes, Threads, and Concurrency | `done` | ch02_concurrency.md |
 | 3 | The Discipline of Estimation | `done` | ch03_estimation.md |
 | 4 | Load Balancing | `done` | ch04_load_balancing.md |
-| 5 | Caching | `pending` | ch05_caching.md |
+| 5 | Caching | `done` | ch05_caching.md |
 | 6 | APIs and Protocols | `pending` | ch06_apis_protocols.md |
 | 7 | Asynchronous Messaging and Queues | `pending` | ch07_messaging.md |
 | 8 | Proxies, Gateways, and Service Mesh | `pending` | ch08_proxies_mesh.md |
@@ -266,11 +266,11 @@ has.
 - Volume III: 6 chapters (0 done)
 - Volume IV: 7 chapters (0 done)
 - **Total: 28 chapters, 1 done, 27 pending**
-- Important Notes: 3 of 28 done
+- Important Notes: 4 of 28 done
 - Flashcards: 1 of 28 done, 1 more eligible now (Chapter 2 can begin once Main Textbook chapter reaches `Status: done`)
 
 ## Next chapter for the orchestrator to pick up
 
 **Main Textbook: Chapter 2 — Inside the Machine — Processes, Threads, and Concurrency** (first non-`done` row).
-**Important Notes: Chapter 5 — Caching** (first row where `Notes-Status` is not `done`).
+**Important Notes: Chapter 6 — APIs and Protocols** (first row where `Notes-Status` is not `done`).
 **Flashcards: Chapter 1 — The Network Is Not Reliable** (first row where `Status: done` and `Flashcards-Status` is not `done`).
