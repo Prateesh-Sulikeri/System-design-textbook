@@ -51,7 +51,36 @@ Your system serves 10,000 RPS. Without caching, the database can only handle 500
 
 **Multi-layer architecture:** Browsers cache category pages for 1 hour (`max-age=3600`). CDNs cache for 24 hours (`s-maxage=86400`). Your application cache (Redis) also holds 24-hour TTL copies. On a product price update, you purge the Redis cache immediately, but CDN copies remain (acceptable, since price changes are rare and the cost of immediate consistency across all edge locations is high). Users who hit a CDN edge see stale prices for up to 24 hours; those who hit the origin see fresh prices. This asymmetry is deliberate—you've decided the risk of stale prices is outweighed by the availability and latency gains.
 
-<!-- IMAGE NEEDED: Multi-layer caching architecture (browser, CDN, application, database) showing TTLs and cache invalidation flow -->
+```mermaid
+graph LR
+    User["User<br/>(Client)"]
+    Browser["Browser Cache<br/>(max-age=3600)"]
+    CDN["CDN<br/>(s-maxage=86400)"]
+    AppCache["Application Cache<br/>(Redis/Memcached)<br/>TTL: 15m-24h"]
+    DB["Database"]
+    
+    User -->|1. Request| Browser
+    Browser -->|Cache Hit<br/>~1ms| User
+    Browser -->|Cache Miss| CDN
+    CDN -->|CDN Hit<br/>~10ms| Browser
+    CDN -->|CDN Miss| AppCache
+    AppCache -->|App Cache Hit<br/>~1-2ms| CDN
+    AppCache -->|App Cache Miss| DB
+    DB -->|Query Result<br/>~5-10ms| AppCache
+    AppCache -->|Store & Return| CDN
+    CDN -->|Store & Return| Browser
+    Browser -->|Store & Return| User
+    
+    InvalidateWrite["Write Operation"]
+    InvalidateWrite -->|Delete on Write| AppCache
+    InvalidateWrite -->|Purge CDN| CDN
+    
+    AppCache -.->|TTL Expiry| DB
+    CDN -.->|TTL Expiry| AppCache
+    Browser -.->|TTL Expiry| CDN
+```
+
+*Figure: Multi-layer caching architecture showing browser, CDN, application, and database cache layers with their respective TTLs (Time-To-Live) and cache invalidation flow. On cache misses, requests traverse from browser down to the database, with results cached at each layer. Write operations trigger cache invalidation (delete-on-write pattern) to maintain consistency.*
 
 ### 3. Trade-offs & Decision Table
 
