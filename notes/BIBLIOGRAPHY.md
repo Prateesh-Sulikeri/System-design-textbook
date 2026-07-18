@@ -19,3 +19,9 @@ This ledger consolidates all external sources cited in the Important Notes chapt
 
 - [PEP 703: Free-threaded CPython](https://peps.python.org/pep-0703/) — used in Chapter 2 (concurrency)
 - [The Problem With Event Loops (Cloudflare)](https://blog.cloudflare.com/the-problem-with-event-loops/) — used in Chapter 2 (concurrency)
+
+## Chapter 3: The Discipline of Estimation
+
+- [Latency Numbers Every Programmer Should Know](https://gist.github.com/jboner/2841832) — used in Chapter 3 (estimation)
+- [Google Cloud Spanner: Performance Documentation](https://docs.cloud.google.com/spanner/docs/performance) — used in Chapter 3 (estimation)
+- [ByteByteGo: Capacity Planning](https://blog.bytebytego.com/p/capacity-planning) — used in Chapter 3 (estimation)

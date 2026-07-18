@@ -100,7 +100,7 @@ Maps to PDF Phase 01 (Foundations) and Phase 02 (Core Building Blocks). Target: 
 |---|---|---|---|---|---|---|---|
 | 1 | The Network Is Not Reliable | 01 | `done` | networking.md | networking.md | networking.md | ch01_networking.md |
 | 2 | Inside the Machine — Processes, Threads, and Concurrency | 01 | `pending` | concurrency.md | concurrency.md | concurrency.md | ch02_concurrency.md |
-| 3 | The Discipline of Estimation | 01 | `pending` | estimation.md | estimation.md | estimation.md | ch03_estimation.md |
+| 3 | The Discipline of Estimation | 01 | `pending` | estimation.md | SKIPPED (quick-pass) | SKIPPED (quick-pass) | ch03_estimation.md |
 | 4 | Load Balancing | 02 | `pending` | load-balancing.md | load-balancing.md | load-balancing.md | ch04_load_balancing.md |
 | 5 | Caching | 02 | `pending` | caching.md | caching.md | caching.md | ch05_caching.md |
 | 6 | APIs and Protocols | 02 | `pending` | apis-protocols.md | apis-protocols.md | apis-protocols.md | ch06_apis_protocols.md |
@@ -188,7 +188,7 @@ generate it first as part of the same Important Notes invocation.
 |---|---|---|---|
 | 1 | The Network Is Not Reliable | `done` | ch01_networking.md |
 | 2 | Inside the Machine — Processes, Threads, and Concurrency | `done` | ch02_concurrency.md |
-| 3 | The Discipline of Estimation | `pending` | ch03_estimation.md |
+| 3 | The Discipline of Estimation | `done` | ch03_estimation.md |
 | 4 | Load Balancing | `pending` | ch04_load_balancing.md |
 | 5 | Caching | `pending` | ch05_caching.md |
 | 6 | APIs and Protocols | `pending` | ch06_apis_protocols.md |
