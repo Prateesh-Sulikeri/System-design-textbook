@@ -265,7 +265,10 @@
       "WebFetch(domain:technologychecker.io)",
       "Bash(bash scripts/model.sh gemma4:latest \"Say hello world in exactly 5 words.\")",
       "WebFetch(domain:httparchive.org)",
-      "WebFetch(domain:grpc-ecosystem.github.io)"
+      "WebFetch(domain:grpc-ecosystem.github.io)",
+      "Bash(git merge *)",
+      "Bash(git stash *)",
+      "Bash(echo \"grep exit: $?\")"
     ]
   }
 }
