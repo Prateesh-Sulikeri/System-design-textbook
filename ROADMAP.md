@@ -191,7 +191,7 @@ generate it first as part of the same Important Notes invocation.
 | 3 | The Discipline of Estimation | `done` | ch03_estimation.md |
 | 4 | Load Balancing | `done` | ch04_load_balancing.md |
 | 5 | Caching | `done` | ch05_caching.md |
-| 6 | APIs and Protocols | `pending` | ch06_apis_protocols.md |
+| 6 | APIs and Protocols | `done` | ch06_apis_protocols.md |
 | 7 | Asynchronous Messaging and Queues | `pending` | ch07_messaging.md |
 | 8 | Proxies, Gateways, and Service Mesh | `pending` | ch08_proxies_mesh.md |
 | 9 | Observability — Metrics, Logs, and Traces | `pending` | ch09_observability.md |
