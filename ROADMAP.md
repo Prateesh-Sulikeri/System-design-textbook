@@ -100,9 +100,9 @@ Maps to PDF Phase 01 (Foundations) and Phase 02 (Core Building Blocks). Target: 
 |---|---|---|---|---|---|---|---|
 | 1 | The Network Is Not Reliable | 01 | `done` | networking.md | networking.md | networking.md | ch01_networking.md |
 | 2 | Inside the Machine — Processes, Threads, and Concurrency | 01 | `pending` | concurrency.md | concurrency.md | concurrency.md | ch02_concurrency.md |
-| 3 | The Discipline of Estimation | 01 | `pending` | estimation.md | estimation.md | estimation.md | ch03_estimation.md |
-| 4 | Load Balancing | 02 | `pending` | load-balancing.md | load-balancing.md | load-balancing.md | ch04_load_balancing.md |
-| 5 | Caching | 02 | `pending` | caching.md | caching.md | caching.md | ch05_caching.md |
+| 3 | The Discipline of Estimation | 01 | `pending` | estimation.md | SKIPPED (quick-pass) | SKIPPED (quick-pass) | ch03_estimation.md |
+| 4 | Load Balancing | 02 | `pending` | load-balancing.md | SKIPPED (quick-pass) | SKIPPED (quick-pass) | ch04_load_balancing.md |
+| 5 | Caching | 02 | `pending` | caching.md | SKIPPED (quick-pass) | SKIPPED (quick-pass) | ch05_caching.md |
 | 6 | APIs and Protocols | 02 | `pending` | apis-protocols.md | apis-protocols.md | apis-protocols.md | ch06_apis_protocols.md |
 | 7 | Asynchronous Messaging and Queues | 02 | `pending` | messaging.md | messaging.md | messaging.md | ch07_messaging.md |
 | 8 | Proxies, Gateways, and Service Mesh | 02 | `pending` | proxies-mesh.md | proxies-mesh.md | proxies-mesh.md | ch08_proxies_mesh.md |
@@ -188,10 +188,10 @@ generate it first as part of the same Important Notes invocation.
 |---|---|---|---|
 | 1 | The Network Is Not Reliable | `done` | ch01_networking.md |
 | 2 | Inside the Machine — Processes, Threads, and Concurrency | `done` | ch02_concurrency.md |
-| 3 | The Discipline of Estimation | `pending` | ch03_estimation.md |
-| 4 | Load Balancing | `pending` | ch04_load_balancing.md |
-| 5 | Caching | `pending` | ch05_caching.md |
-| 6 | APIs and Protocols | `pending` | ch06_apis_protocols.md |
+| 3 | The Discipline of Estimation | `done` | ch03_estimation.md |
+| 4 | Load Balancing | `done` | ch04_load_balancing.md |
+| 5 | Caching | `done` | ch05_caching.md |
+| 6 | APIs and Protocols | `done` | ch06_apis_protocols.md |
 | 7 | Asynchronous Messaging and Queues | `pending` | ch07_messaging.md |
 | 8 | Proxies, Gateways, and Service Mesh | `pending` | ch08_proxies_mesh.md |
 | 9 | Observability — Metrics, Logs, and Traces | `pending` | ch09_observability.md |
@@ -266,11 +266,11 @@ has.
 - Volume III: 6 chapters (0 done)
 - Volume IV: 7 chapters (0 done)
 - **Total: 28 chapters, 1 done, 27 pending**
-- Important Notes: 2 of 28 done
+- Important Notes: 4 of 28 done
 - Flashcards: 1 of 28 done, 1 more eligible now (Chapter 2 can begin once Main Textbook chapter reaches `Status: done`)
 
 ## Next chapter for the orchestrator to pick up
 
 **Main Textbook: Chapter 2 — Inside the Machine — Processes, Threads, and Concurrency** (first non-`done` row).
-**Important Notes: Chapter 3 — The Discipline of Estimation** (first row where `Notes-Status` is not `done`).
+**Important Notes: Chapter 6 — APIs and Protocols** (first row where `Notes-Status` is not `done`).
 **Flashcards: Chapter 1 — The Network Is Not Reliable** (first row where `Status: done` and `Flashcards-Status` is not `done`).
